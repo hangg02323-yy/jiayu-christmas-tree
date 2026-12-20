@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=25';
+import { TreeScene, THEMES } from './tree-scene.js?v=26';
 import { Fireworks } from './fireworks.js?v=16';
 
 const $ = (sel) => document.querySelector(sel);
@@ -387,8 +387,14 @@ async function loadFriendAlbumItems() {
 
 async function makeDefaultItems() {
   if (ALBUM_NAME) return loadFriendAlbumItems();
-  // 本地预览：重复 8 张凑满 20 张
-  return Array.from({ length: 20 }, (_, i) => ({ type: 'image', src: `./assets/jiayu/${(i % 8) + 1}.jpg` }));
+  // 自动探测 assets/jiayu 下的 1.jpg、2.jpg…（最多 MAX_PHOTOS 张）
+  const base = './assets/jiayu';
+  const probes = await Promise.all(
+    Array.from({ length: MAX_PHOTOS }, (_, i) => probeAlbumPhoto(base, i + 1))
+  );
+  const srcs = probes.filter(Boolean);
+  if (srcs.length) return srcs.map((src) => ({ type: 'image', src }));
+  return [{ type: 'image', src: `${base}/1.jpg` }];
 }
 
 function isEmptyFriendAlbum() {
