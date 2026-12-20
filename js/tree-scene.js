@@ -1,5 +1,7 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
 import * as THREE from '../vendor/three.module.min.js?v=15';
+import { makeWinterSky } from './backdrop.js?v=1';
+import { AmbientFireworks } from './ambient-fireworks.js?v=4';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
 export const THEMES = {
@@ -18,6 +20,24 @@ export const THEMES = {
     snow: 0xe6efff,
     bg: ['#1a1738', '#0d1026', '#05060f'],
     css: { gold: '#ffd98c', goldStrong: '#ffbe5c' },
+    fw: [
+      [255, 214, 140], [255, 244, 220], [255, 92, 104],
+      [96, 238, 150], [255, 140, 196], [150, 214, 255],
+    ],
+    land: {
+      skyTop: '#05081c', skyMid: '#171848', skyLow: '#46387a', horizon: '#e98fa6',
+      horizonGlow: '#ffc59c', star: '#e8ecff',
+      aurora: ['rgba(70,240,175,', 'rgba(120,205,255,', 'rgba(255,220,150,'],
+      mountainFar: '#494680', mountainFarBase: '#8a6a9a', mountainHaze: '#b98aa6',
+      mountainSnow: '#f7d7e2', mountainGlow: '#ffb7be', mist: '#e3a2ae',
+      mountainNear: '#252a62', mountainNearBase: '#3a3d7c', mountainNearSnow: '#c3ccf5',
+      lakeTop: '#d694ac', lakeMid: '#6a5596', lakeDeep: '#12183c',
+      groundTop: '#aebdea', groundMid: '#7385cf', groundLow: '#3c4a92', groundDeep: '#1b2457',
+      shade: '#4d5dab',
+      pineFar: '#1c2758', pineMid: '#101a44', pineNear: '#070d28',
+      pineSnow: '#eaf0ff', pineSnowShade: '#8494d2',
+      lantern: '#ffc57a', lanternCore: '#fff2cc',
+    },
   },
   rose: {
     name: '粉白浪漫',
@@ -34,6 +54,24 @@ export const THEMES = {
     snow: 0xffe9f2,
     bg: ['#35173a', '#160f26', '#08060f'],
     css: { gold: '#ffd0e2', goldStrong: '#ffa8c8' },
+    fw: [
+      [255, 176, 210], [255, 120, 170], [255, 232, 242],
+      [255, 214, 146], [200, 164, 255], [255, 150, 120],
+    ],
+    land: {
+      skyTop: '#12061f', skyMid: '#3a1650', skyLow: '#7d3568', horizon: '#ff9fbf',
+      horizonGlow: '#ffd4c0', star: '#ffe9f4',
+      aurora: ['rgba(255,150,210,', 'rgba(255,190,150,', 'rgba(200,150,255,'],
+      mountainFar: '#6a3c74', mountainFarBase: '#a05f88', mountainHaze: '#d08aa4',
+      mountainSnow: '#ffe0ea', mountainGlow: '#ffb0c8', mist: '#f0a3b8',
+      mountainNear: '#3a1c4e', mountainNearBase: '#5a2e6a', mountainNearSnow: '#f0c4dc',
+      lakeTop: '#ff9fbf', lakeMid: '#8a4a86', lakeDeep: '#210f38',
+      groundTop: '#ddb5d3', groundMid: '#a97ab9', groundLow: '#653d7d', groundDeep: '#31184a',
+      shade: '#7c4c92',
+      pineFar: '#3a2058', pineMid: '#28123e', pineNear: '#180a2a',
+      pineSnow: '#ffeaf2', pineSnowShade: '#b98ab8',
+      lantern: '#ffcf8a', lanternCore: '#fff4d8',
+    },
   },
   ice: {
     name: '冰蓝雪夜',
@@ -50,6 +88,24 @@ export const THEMES = {
     snow: 0xf0f7ff,
     bg: ['#0f2344', '#091326', '#04060f'],
     css: { gold: '#bfe4ff', goldStrong: '#8ecbff' },
+    fw: [
+      [158, 218, 255], [112, 186, 255], [230, 246, 255],
+      [255, 240, 202], [182, 166, 255], [130, 245, 220],
+    ],
+    land: {
+      skyTop: '#020a1e', skyMid: '#0a2550', skyLow: '#1c4a82', horizon: '#8fc6f0',
+      horizonGlow: '#ffe0b8', star: '#e6f4ff',
+      aurora: ['rgba(120,220,255,', 'rgba(160,250,230,', 'rgba(190,170,255,'],
+      mountainFar: '#31558a', mountainFarBase: '#6387b4', mountainHaze: '#8fb2d4',
+      mountainSnow: '#eef8ff', mountainGlow: '#bfe4ff', mist: '#a8cbe8',
+      mountainNear: '#17305c', mountainNearBase: '#2a4a7c', mountainNearSnow: '#c8e4ff',
+      lakeTop: '#9fd0f2', lakeMid: '#3d6a9e', lakeDeep: '#081a3a',
+      groundTop: '#b9d8f2', groundMid: '#82a6d6', groundLow: '#34528e', groundDeep: '#15264f',
+      shade: '#446aa6',
+      pineFar: '#17335c', pineMid: '#0e2244', pineNear: '#07142c',
+      pineSnow: '#f0f8ff', pineSnowShade: '#7fa2d0',
+      lantern: '#ffd08a', lanternCore: '#fff4da',
+    },
   },
 };
 
@@ -117,15 +173,17 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const W = 256;
-      const H = 312;
+      // 用 3 倍分辨率绘制拍立得贴图，放大查看时不糊
+      const S = 3;
+      const W = 256 * S;
+      const H = 312 * S;
       const c = document.createElement('canvas');
       c.width = W;
       c.height = H;
       const g = c.getContext('2d');
 
       // 相框
-      const r = 12;
+      const r = 12 * S;
       g.beginPath();
       g.moveTo(r, 0);
       g.arcTo(W, 0, W, H, r);
@@ -143,9 +201,9 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
       g.clip();
 
       // 图片区域：cover 裁剪
-      const pad = 15;
+      const pad = 15 * S;
       const iw = W - pad * 2;
-      const ih = 224;
+      const ih = 224 * S;
       const scale = Math.max(iw / img.width, ih / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
@@ -153,7 +211,7 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
 
       // 图片内阴影
       g.strokeStyle = 'rgba(60,40,30,0.18)';
-      g.lineWidth = 2;
+      g.lineWidth = 2 * S;
       g.strokeRect(pad, pad, iw, ih);
 
       // 视频封面：中间画一个播放标记
@@ -162,173 +220,40 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
         const cy = pad + ih / 2;
         g.fillStyle = 'rgba(8, 10, 24, 0.52)';
         g.beginPath();
-        g.arc(cx, cy, 38, 0, TAU);
+        g.arc(cx, cy, 38 * S, 0, TAU);
         g.fill();
         g.strokeStyle = 'rgba(255,255,255,0.85)';
-        g.lineWidth = 2.5;
+        g.lineWidth = 2.5 * S;
         g.stroke();
         g.fillStyle = '#fffdf8';
         g.beginPath();
-        g.moveTo(cx - 10, cy - 16);
-        g.lineTo(cx + 18, cy);
-        g.lineTo(cx - 10, cy + 16);
+        g.moveTo(cx - 10 * S, cy - 16 * S);
+        g.lineTo(cx + 18 * S, cy);
+        g.lineTo(cx - 10 * S, cy + 16 * S);
         g.closePath();
         g.fill();
       }
 
       // 底部题字
       g.fillStyle = '#8a7768';
-      g.font = 'italic 20px Georgia, "Times New Roman", serif';
+      g.font = `italic ${20 * S}px Georgia, "Times New Roman", serif`;
       g.textBaseline = 'middle';
-      g.fillText(caption, pad + 2, H - 38);
+      g.fillText(caption, pad + 2 * S, H - 38 * S);
 
       g.fillStyle = '#c0a48a';
-      g.font = '11px system-ui, sans-serif';
+      g.font = `${11 * S}px system-ui, sans-serif`;
       g.textAlign = 'right';
-      g.fillText('12 · 25', W - pad, H - 38);
+      g.fillText('12 · 25', W - pad, H - 38 * S);
       g.restore();
 
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = 8;
       resolve(tex);
     };
     img.onerror = reject;
     img.src = dataURL;
   });
-}
-
-function paintChristmasVillage(ctx, theme, w) {
-  ctx.save();
-  ctx.lineCap = 'round';
-  const snow = '#' + theme.snow.toString(16).padStart(6, '0');
-  const bulbs = ['#ffe2a6', '#db7270', '#8fd1ac', '#ffdfab'];
-
-  // Two short swags frame the sky and leave the crown of the tree clear.
-  for (const right of [false, true]) {
-    ctx.save();
-    if (right) {
-      ctx.translate(w, 0);
-      ctx.scale(-1, 1);
-    }
-    const strandY = x => 56 - x * 0.17 + 42 * Math.sin(Math.PI * x / 360);
-    ctx.strokeStyle = '#4d584d';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, strandY(0));
-    for (let x = 2; x <= 360; x += 2) ctx.lineTo(x, strandY(x));
-    ctx.stroke();
-    for (let i = 0; i < 11; i++) {
-      const x = 12 + i * 32;
-      const y = strandY(x);
-      ctx.fillStyle = '#486057';
-      ctx.fillRect(x - 1.5, y, 3, 6);
-      ctx.fillStyle = ctx.shadowColor = bulbs[i % bulbs.length];
-      ctx.shadowBlur = 11;
-      ctx.beginPath();
-      ctx.ellipse(x, y + 9, 2.8, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-    ctx.restore();
-  }
-
-  // Small timber houses on the outer slopes, with snowy eaves and lit windows.
-  for (const [x, y, size] of [[108, 829, 0.73], [193, 847, 1.04],
-                               [1052, 816, 0.70], [1138, 833, 0.92]]) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size, size);
-    const pool = ctx.createRadialGradient(0, 4, 1, 0, 4, 58);
-    pool.addColorStop(0, '#ffd49940');
-    pool.addColorStop(1, '#ffd49900');
-    ctx.save();
-    ctx.scale(1, 0.22);
-    ctx.fillStyle = pool;
-    ctx.fillRect(-60, -60, 120, 120);
-    ctx.restore();
-    ctx.fillStyle = '#583d43';
-    ctx.fillRect(-30, -29, 60, 29);
-    ctx.fillRect(14, -55, 7, 20);
-    ctx.fillStyle = '#342e40';
-    ctx.beginPath();
-    ctx.moveTo(-36, -29);
-    ctx.lineTo(-3, -56);
-    ctx.lineTo(36, -29);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-36, -29);
-    ctx.lineTo(-3, -56);
-    ctx.lineTo(36, -29);
-    ctx.strokeStyle = snow;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    for (const windowX of [-20, 9]) {
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = ctx.shadowColor = '#ffc77c';
-      ctx.fillRect(windowX, -21, 10, 12);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#745043';
-      ctx.fillRect(windowX + 4, -21, 1.5, 12);
-      ctx.fillRect(windowX, -16, 10, 1.5);
-    }
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
-
-function makeWinterSky(theme) {
-  const canvas = document.createElement('canvas');
-  const w = canvas.width = 1280;
-  const h = canvas.height = 960;
-  const ctx = canvas.getContext('2d');
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, theme.bg[2]);
-  sky.addColorStop(0.52, theme.bg[0]);
-  sky.addColorStop(1, theme.bg[1]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-
-  // Translucent curtains of light, brightest along their lower edge.
-  for (let x = 0; x < w; x += 2) {
-    const t = x / w;
-    const y = h * (0.36 + 0.12 * Math.sin(5.7 * t) + 0.045 * Math.sin(14 * t));
-    const light = ctx.createLinearGradient(0, y - 205, 0, y + 24);
-    light.addColorStop(0, 'transparent');
-    light.addColorStop(0.82, '#' + theme.glow.toString(16).padStart(6, '0'));
-    light.addColorStop(0.90, theme.css.gold);
-    light.addColorStop(1, 'transparent');
-    ctx.globalAlpha = 0.13 + 0.07 * Math.sin(37 * t) + 0.025 * Math.sin(147 * t);
-    ctx.fillStyle = light;
-    ctx.fillRect(x, y - 205, 2, 229);
-  }
-  ctx.globalAlpha = 1;
-  for (let layer = 0; layer < 2; layer++) {
-    ctx.fillStyle = layer ? theme.bg[2] : theme.bg[1];
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 2) {
-      const ridge = h * (0.76 + 0.08 * layer) + 22 * Math.sin(x / 128 + layer)
-        + 9 * Math.sin(x / 43) + 5 * Math.sin(x / 23);
-      ctx.lineTo(x, ridge);
-      if (layer && x % 8 === 0) {
-        const height = 8 + 12 * (1 + Math.sin(x * 2.3));
-        ctx.lineTo(x - 5, ridge + 2);
-        ctx.lineTo(x, ridge - height);
-        ctx.lineTo(x + 5, ridge + 2);
-        ctx.lineTo(x, ridge);
-      }
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fill();
-  }
-  paintChristmasVillage(ctx, theme, w);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 export class TreeScene {
@@ -358,6 +283,8 @@ export class TreeScene {
     this._buildStars();
     this._buildSnow();
     this._buildExtras();
+    this.ambient = new AmbientFireworks(this.scene, this.camera, { lowPower });
+    this.ambient.setPalette(THEMES.emerald.fw);
     this.setTheme('emerald');
     this._bindResize();
     this.resize();
@@ -608,40 +535,57 @@ export class TreeScene {
   }
 
   _buildSnow() {
-    const count = this.lowPower ? 240 : 420;
-    const pos = new Float32Array(count * 3);
-    const data = [];
-    for (let i = 0; i < count; i++) {
-      const i3 = i * 3;
-      pos[i3] = rand(-12, 12);
-      pos[i3 + 1] = rand(-6, 11);
-      pos[i3 + 2] = rand(-9, 4);
-      data.push({
-        v: rand(0.35, 1.05),
-        phase: rand(0, TAU),
-        amp: rand(0.1, 0.4),
-        x: pos[i3],
+    // 三层雪：远处树后细雪、中景飘雪、镜头前大朵近雪，形成前后层次
+    const layers = [
+      {
+        count: this.lowPower ? 150 : 280, z: [-13, -4],
+        size: 0.09, opacity: 0.5, speed: [0.3, 0.7], sway: [0.12, 0.3], render: 0.7,
+      },
+      {
+        count: this.lowPower ? 100 : 190, z: [-4, 3],
+        size: 0.15, opacity: 0.68, speed: [0.5, 1.0], sway: [0.18, 0.42], render: 3,
+      },
+      {
+        count: this.lowPower ? 34 : 64, z: [3, 8.5],
+        size: 0.21, opacity: 0.46, speed: [0.9, 1.6], sway: [0.25, 0.55], render: 4,
+      },
+    ];
+    this.snowLayers = [];
+    for (const cfg of layers) {
+      const pos = new Float32Array(cfg.count * 3);
+      const data = [];
+      for (let i = 0; i < cfg.count; i++) {
+        const i3 = i * 3;
+        pos[i3] = rand(-13, 13);
+        pos[i3 + 1] = rand(-6.5, 11);
+        pos[i3 + 2] = rand(cfg.z[0], cfg.z[1]);
+        data.push({
+          v: rand(cfg.speed[0], cfg.speed[1]),
+          phase: rand(0, TAU),
+          amp: rand(cfg.sway[0], cfg.sway[1]),
+          x: pos[i3],
+          z: pos[i3 + 2],
+        });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        size: cfg.size,
+        map: makeSoftDotTexture(),
+        color: 0xe6efff,
+        transparent: true,
+        opacity: cfg.opacity,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.NormalBlending,
+        sizeAttenuation: true,
       });
+      const points = new THREE.Points(geo, mat);
+      points.frustumCulled = false;
+      points.renderOrder = cfg.render;
+      this.scene.add(points);
+      this.snowLayers.push({ points, mat, data, cfg });
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({
-      size: 0.17,
-      map: makeSoftDotTexture(),
-      color: 0xe6efff,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.AdditiveBlending,
-      sizeAttenuation: true,
-    });
-    const snow = new THREE.Points(geo, mat);
-    snow.frustumCulled = false;
-    snow.renderOrder = 3;
-    this.snow = snow;
-    this.snowData = data;
-    this.scene.add(snow);
   }
 
   _buildExtras() {
@@ -697,11 +641,27 @@ export class TreeScene {
     }
     colors.needsUpdate = true;
 
-    this.scene.background?.dispose();
-    this.scene.background = makeWinterSky(theme);
+    this._bgAspect = 0;
+    this._refreshBackground(this._aspect);
     this.glow.material.color.setHex(theme.glow);
     this.star.material.color.setHex(theme.star);
-    this.snow.material.color.setHex(theme.snow);
+    for (const layer of this.snowLayers) layer.mat.color.setHex(theme.snow);
+    this.ambient?.setPalette(theme.fw);
+  }
+
+  // 按当前视口比例重画背景，避免横竖屏拉伸变形
+  _refreshBackground(aspect) {
+    const a = Math.min(2.6, Math.max(0.5, aspect || 1.33));
+    if (this._bgAspect && Math.abs(this._bgAspect - a) < 0.04) return;
+    this._bgAspect = a;
+    this.scene.background?.dispose();
+    const texture = new THREE.CanvasTexture(makeWinterSky(this.theme, a, this.lowPower));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.scene.background = texture;
+  }
+
+  setAmbientFireworks(on) {
+    this.ambient?.setEnabled(on);
   }
 
   _bindResize() {
@@ -722,14 +682,17 @@ export class TreeScene {
     this.camera.aspect = w / h;
 
     const aspect = w / h;
+    this._aspect = aspect;
     const dist = aspect < 0.72 ? 15.2 : aspect < 0.95 ? 13.4 : aspect < 1.35 ? 12.2 : 11.6;
     this.camera.position.set(0, 1.05, dist);
     this.camera.lookAt(0, aspect < 0.95 ? -0.1 : 0.2, 0);
     this.camera.updateProjectionMatrix();
+    this._refreshBackground(aspect);
 
     if (this.pointsMaterial) {
       this.pointsMaterial.uniforms.uPixelRatio.value = dpr;
     }
+    this.ambient?.setPixelRatio(dpr);
   }
 
   // ---------- 照片 ----------
@@ -866,20 +829,30 @@ export class TreeScene {
       // 背景星星缓慢转动
       this.stars.rotation.y = this.time * 0.012;
 
-      // 下雪
-      const pos = this.snow.geometry.attributes.position;
-      for (let i = 0; i < this.snowData.length; i++) {
-        const d = this.snowData[i];
-        let y = pos.getY(i) - d.v * dt;
-        if (y < -6.2) {
-          y = 10.8;
-          d.x = rand(-12, 12);
-          pos.setZ(i, rand(-9, 4));
+      // 三层下雪
+      for (const layer of this.snowLayers) {
+        const pos = layer.points.geometry.attributes.position;
+        const data = layer.data;
+        const zr = layer.cfg.z;
+        for (let i = 0; i < data.length; i++) {
+          const d = data[i];
+          let y = pos.getY(i) - d.v * dt;
+          if (y < -7) {
+            y = 11.2;
+            d.x = rand(-13, 13);
+            d.z = rand(zr[0], zr[1]);
+            pos.setZ(i, d.z);
+          }
+          d.x += (0.1 + d.v * 0.14) * dt;
+          if (d.x > 13) d.x -= 26;
+          pos.setX(i, d.x + Math.sin(this.time * 0.55 + d.phase) * d.amp);
+          pos.setY(i, y);
         }
-        pos.setX(i, d.x + Math.sin(this.time * 0.5 + d.phase) * d.amp);
-        pos.setY(i, y);
+        pos.needsUpdate = true;
       }
-      pos.needsUpdate = true;
+
+      // 背景自动烟花（树后方，有远有近）
+      this.ambient?.update(dt);
 
       // 照片位置 / 缩放动画
       if (this.photos.length) {

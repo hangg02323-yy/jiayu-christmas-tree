@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=19';
-import { Fireworks } from './fireworks.js?v=15';
+import { TreeScene, THEMES } from './tree-scene.js?v=21';
+import { Fireworks } from './fireworks.js?v=16';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -463,7 +463,7 @@ async function fileToPhotoDataURL(file) {
     fr.readAsDataURL(file);
   });
   const img = await loadImage(dataURL);
-  const max = 420;
+  const max = 760;
   const scale = Math.min(1, max / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
@@ -474,7 +474,7 @@ async function fileToPhotoDataURL(file) {
   g.fillStyle = '#f5f0e6';
   g.fillRect(0, 0, w, h);
   g.drawImage(img, 0, 0, w, h);
-  return c.toDataURL('image/jpeg', 0.78);
+  return c.toDataURL('image/jpeg', 0.82);
 }
 
 // 视频：不动文件本身，只生成一个封面（给拍立得贴图用），返回 blobURL 供点击播放
@@ -1327,10 +1327,12 @@ musicAudio.addEventListener('error', () => {
 btnFireworks.addEventListener('click', () => {
   if (fireworks.running) {
     fireworks.stop();
+    scene.setAmbientFireworks(true);
     btnFireworks.classList.remove('on');
     btnFireworks.textContent = '🎆 烟花';
     setStatus('烟花已关闭', { lock: 1600 });
   } else {
+    scene.setAmbientFireworks(false);
     fireworks.start();
     btnFireworks.classList.add('on');
     btnFireworks.textContent = '🎆 关闭';
