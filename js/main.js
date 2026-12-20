@@ -1,5 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=9';
+import { TreeScene, THEMES } from './tree-scene.js?v=10';
+import { Fireworks } from './fireworks.js?v=10';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -17,6 +18,7 @@ const btnGesture = $('#btnGesture');
 const btnUpload = $('#btnUpload');
 const btnAuto = $('#btnAuto');
 const btnMusic = $('#btnMusic');
+const btnFireworks = $('#btnFireworks');
 const btnTheme = $('#btnTheme');
 const btnSave = $('#btnSave');
 const btnHide = $('#btnHide');
@@ -30,6 +32,7 @@ const cameraTag = $('#cameraTag');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
+const fireworks = new Fireworks($('#fireworks'), { lowPower });
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 let hand = null; // MediaPipe 相关模块等到点「开启手势」时再按需加载
 let uiHidden = false;
@@ -525,7 +528,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=9');
+      const { HandController } = await import('./gestures.js?v=10');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -651,6 +654,7 @@ const THEME_KEY = 'ct3d.theme.v1';
 function applyTheme(key, { save = true } = {}) {
   if (!THEMES[key]) key = 'emerald';
   scene.setTheme(key);
+  fireworks.setTheme(key);
   for (const k of THEME_ORDER) document.body.classList.remove(THEMES[k].bodyClass);
   document.body.classList.add(THEMES[key].bodyClass);
   document.documentElement.style.setProperty('--gold', THEMES[key].css.gold);
@@ -787,6 +791,23 @@ btnMusic.addEventListener('click', async () => {
   }
 });
 
+/* ------------------------------------------------------------------ */
+/* 全屏烟花                                                            */
+/* ------------------------------------------------------------------ */
+btnFireworks.addEventListener('click', () => {
+  if (fireworks.running) {
+    fireworks.stop();
+    btnFireworks.classList.remove('on');
+    btnFireworks.textContent = '🎆 烟花';
+    setStatus('烟花已关闭', { lock: 1600 });
+  } else {
+    fireworks.start();
+    btnFireworks.classList.add('on');
+    btnFireworks.textContent = '🎆 关闭';
+    setStatus('🎆 烟花开始 · 再点一次关闭', { lock: 1800 });
+  }
+});
+
 btnSave.addEventListener('click', () => {
   try {
     setStatus('正在生成画面…', { lock: 1200 });
@@ -827,6 +848,7 @@ function frame(now) {
 /* 启动                                                                */
 /* ------------------------------------------------------------------ */
 if (new URLSearchParams(location.search).has('debug')) window.__ctScene = scene;
+if (new URLSearchParams(location.search).has('debug')) window.__ctFireworks = fireworks;
 
 applyTheme(loadTheme(), { save: false });
 if (isWeChat) {
