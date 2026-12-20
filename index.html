@@ -15,6 +15,11 @@
   <canvas id="scene" aria-label="3D 粒子圣诞树"></canvas>
   <div class="vignette" aria-hidden="true"></div>
 
+  <div class="wechat-tip" id="wechatTip" hidden>
+    <span>微信内手势可能不可用 · 点右上角 ··· 选择「在浏览器中打开」体验更佳，触摸也能玩</span>
+    <button id="wechatTipClose" type="button" aria-label="关闭提示">✕</button>
+  </div>
+
   <header class="hud-top">
     <div class="brand">
       <h1>Merry<br /><em>Christmas</em></h1>
@@ -71,6 +76,7 @@
     <button id="btnUpload" type="button">＋ 上传照片</button>
     <button id="btnAuto" class="on" type="button">↻ 自动转动</button>
     <button id="btnMusic" type="button">♪ 音乐</button>
+    <button id="btnTheme" type="button">🎨 经典绿金</button>
     <button id="btnSave" type="button">↓ 保存画面</button>
     <input id="fileInput" type="file" accept="image/*" multiple hidden />
   </footer>

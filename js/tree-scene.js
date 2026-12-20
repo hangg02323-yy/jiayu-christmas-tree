@@ -1,6 +1,58 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
 import * as THREE from '../vendor/three.module.min.js';
 
+// 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
+export const THEMES = {
+  emerald: {
+    name: '经典绿金',
+    bodyClass: 'theme-emerald',
+    palette: [
+      [0.08, 0.85, 0.48],
+      [0.18, 0.95, 0.62],
+      [0.45, 1.0, 0.76],
+      [1.0, 0.78, 0.38],
+      [1.0, 0.93, 0.72],
+    ],
+    glow: 0x0f7f57,
+    star: 0xffe9b8,
+    snow: 0xe6efff,
+    bg: ['#1a1738', '#0d1026', '#05060f'],
+    css: { gold: '#ffd98c', goldStrong: '#ffbe5c' },
+  },
+  rose: {
+    name: '粉白浪漫',
+    bodyClass: 'theme-rose',
+    palette: [
+      [0.95, 0.30, 0.58],
+      [1.0, 0.52, 0.75],
+      [1.0, 0.78, 0.88],
+      [1.0, 0.85, 0.58],
+      [1.0, 0.95, 0.92],
+    ],
+    glow: 0x6b1d46,
+    star: 0xffd7e6,
+    snow: 0xffe9f2,
+    bg: ['#35173a', '#160f26', '#08060f'],
+    css: { gold: '#ffd0e2', goldStrong: '#ffa8c8' },
+  },
+  ice: {
+    name: '冰蓝雪夜',
+    bodyClass: 'theme-ice',
+    palette: [
+      [0.14, 0.62, 0.98],
+      [0.38, 0.84, 1.0],
+      [0.72, 0.95, 1.0],
+      [0.72, 0.88, 1.0],
+      [1.0, 1.0, 1.0],
+    ],
+    glow: 0x145a8a,
+    star: 0xd6efff,
+    snow: 0xf0f7ff,
+    bg: ['#0f2344', '#091326', '#04060f'],
+    css: { gold: '#bfe4ff', goldStrong: '#8ecbff' },
+  },
+};
+
 const TAU = Math.PI * 2;
 const TREE_H = 7.2;
 const TREE_R = 2.55;
@@ -139,6 +191,8 @@ export class TreeScene {
     this.autoRotate = true;
     this.paused = false;
     this.time = 0;
+    this.themeKey = 'emerald';
+    this.theme = THEMES.emerald;
 
     this.photos = [];
     this.selected = null;
@@ -150,6 +204,7 @@ export class TreeScene {
     this._buildStars();
     this._buildSnow();
     this._buildExtras();
+    this.setTheme('emerald');
     this._bindResize();
     this.resize();
   }
@@ -186,20 +241,16 @@ export class TreeScene {
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
 
-    const palette = [
-      { c: [0.08, 0.85, 0.48], w: 0.30 },
-      { c: [0.18, 0.95, 0.62], w: 0.26 },
-      { c: [0.45, 1.0, 0.76], w: 0.14 },
-      { c: [1.0, 0.78, 0.38], w: 0.17 },
-      { c: [1.0, 0.93, 0.72], w: 0.13 },
-    ];
-    const pickColor = () => {
-      let r = Math.random();
-      for (const p of palette) {
-        if (r < p.w) return p.c;
-        r -= p.w;
-      }
-      return palette[0].c;
+    // 每个粒子记录「角色」(0-2 树体色、3 金色灯、4 暖白灯) 与亮度，切换主题时重算颜色
+    const meta = new Float32Array(count * 2);
+    const palette = THEMES.emerald.palette;
+    const pickRole = () => {
+      const r = Math.random();
+      if (r < 0.30) return 0;
+      if (r < 0.56) return 1;
+      if (r < 0.70) return 2;
+      if (r < 0.87) return 3;
+      return 4;
     };
 
     const tilt = 0.58;
@@ -266,9 +317,11 @@ export class TreeScene {
       galaxy[i3 + 2] = gz;
 
       // 颜色 & 大小
-      let col = pickColor();
-      if (isLight) col = Math.random() < 0.55 ? [1.0, 0.8, 0.4] : [1.0, 0.95, 0.8];
+      const role = isLight ? (Math.random() < 0.55 ? 3 : 4) : pickRole();
       const bright = rand(0.72, 1.08);
+      meta[i * 2] = role;
+      meta[i * 2 + 1] = bright;
+      const col = palette[role];
       colors[i3] = Math.min(1, col[0] * bright);
       colors[i3 + 1] = Math.min(1, col[1] * bright);
       colors[i3 + 2] = Math.min(1, col[2] * bright);
@@ -345,6 +398,9 @@ export class TreeScene {
       depthTest: false,
       blending: THREE.AdditiveBlending,
     });
+
+    this.particleCount = count;
+    this.particleMeta = meta;
 
     const points = new THREE.Points(geo, this.pointsMaterial);
     points.frustumCulled = false;
@@ -468,6 +524,28 @@ export class TreeScene {
     star.renderOrder = 4;
     this.treeGroup.add(star);
     this.star = star;
+  }
+
+  setTheme(key) {
+    const theme = THEMES[key] || THEMES.emerald;
+    this.themeKey = THEMES[key] ? key : 'emerald';
+    this.theme = theme;
+
+    const colors = this.points.geometry.attributes.aColor;
+    const arr = colors.array;
+    const meta = this.particleMeta;
+    for (let i = 0; i < this.particleCount; i++) {
+      const c = theme.palette[meta[i * 2] | 0];
+      const b = meta[i * 2 + 1];
+      arr[i * 3] = Math.min(1, c[0] * b);
+      arr[i * 3 + 1] = Math.min(1, c[1] * b);
+      arr[i * 3 + 2] = Math.min(1, c[2] * b);
+    }
+    colors.needsUpdate = true;
+
+    this.glow.material.color.setHex(theme.glow);
+    this.star.material.color.setHex(theme.star);
+    this.snow.material.color.setHex(theme.snow);
   }
 
   _bindResize() {
@@ -700,10 +778,11 @@ export class TreeScene {
     const W = out.width;
     const H = out.height;
 
+    const themeBg = (this.theme && this.theme.bg) || ['#1a1738', '#0d1026', '#05060f'];
     const bg = g.createRadialGradient(W * 0.52, H * 0.42, 0, W * 0.52, H * 0.42, Math.max(W, H) * 0.85);
-    bg.addColorStop(0, '#1a1738');
-    bg.addColorStop(0.45, '#0d1026');
-    bg.addColorStop(1, '#05060f');
+    bg.addColorStop(0, themeBg[0]);
+    bg.addColorStop(0.45, themeBg[1]);
+    bg.addColorStop(1, themeBg[2]);
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 

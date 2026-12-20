@@ -1,6 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene } from './tree-scene.js';
-import { HandController } from './gestures.js';
+import { TreeScene, THEMES } from './tree-scene.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -16,6 +15,7 @@ const btnGesture = $('#btnGesture');
 const btnUpload = $('#btnUpload');
 const btnAuto = $('#btnAuto');
 const btnMusic = $('#btnMusic');
+const btnTheme = $('#btnTheme');
 const btnSave = $('#btnSave');
 const btnResetPhotos = $('#btnResetPhotos');
 const fileInput = $('#fileInput');
@@ -25,7 +25,8 @@ const shotDownload = $('#shotDownload');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
-const hand = new HandController({ video, overlay });
+const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+let hand = null; // MediaPipe 相关模块等到点「开启手势」时再按需加载
 
 /* ------------------------------------------------------------------ */
 /* 状态提示                                                            */
@@ -481,6 +482,9 @@ let lastGestureUi = 0;
 
 function gestureErrorMessage(err) {
   const name = err && err.name;
+  if (isWeChat) {
+    return '微信内置浏览器可能无法使用摄像头 · 点右上角 ··· 选择「在浏览器中打开」；触摸操作仍可用';
+  }
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return '摄像头权限被拒绝 · 请在浏览器地址栏或设置里允许摄像头后重试';
   }
@@ -501,6 +505,10 @@ async function enableGesture() {
   btnGesture.textContent = '⏳ 正在准备…';
   cameraBox.hidden = false;
   try {
+    if (!hand) {
+      const { HandController } = await import('./gestures.js');
+      hand = new HandController({ video, overlay });
+    }
     await hand.start();
     gestureOn = true;
     prevGesture = 'none';
@@ -509,7 +517,7 @@ async function enableGesture() {
     setStatus('把手放进取景框 · 握拳聚树 / 张掌散开 / 捏合照 / 移动手掌转动', { lock: 2200 });
   } catch (err) {
     console.error(err);
-    hand.stop();
+    if (hand) hand.stop();
     cameraBox.hidden = true;
     btnGesture.textContent = '✋ 开启手势';
     btnGesture.classList.remove('on');
@@ -520,7 +528,7 @@ async function enableGesture() {
 }
 
 function disableGesture() {
-  hand.stop();
+  if (hand) hand.stop();
   gestureOn = false;
   prevGesture = 'none';
   cameraBox.hidden = true;
@@ -536,6 +544,7 @@ btnGesture.addEventListener('click', () => {
 });
 
 function applyGesture(now) {
+  if (!hand) return;
   hand.update(now);
   const state = hand.state;
 
@@ -576,6 +585,45 @@ btnAuto.addEventListener('click', () => {
   scene.autoRotate = !scene.autoRotate;
   btnAuto.classList.toggle('on', scene.autoRotate);
   btnAuto.textContent = scene.autoRotate ? '↻ 自动转动' : '↻ 已暂停转动';
+});
+
+/* ------------------------------------------------------------------ */
+/* 主题切换                                                            */
+/* ------------------------------------------------------------------ */
+const THEME_ORDER = ['emerald', 'rose', 'ice'];
+const THEME_KEY = 'ct3d.theme.v1';
+
+function applyTheme(key, { save = true } = {}) {
+  if (!THEMES[key]) key = 'emerald';
+  scene.setTheme(key);
+  for (const k of THEME_ORDER) document.body.classList.remove(THEMES[k].bodyClass);
+  document.body.classList.add(THEMES[key].bodyClass);
+  document.documentElement.style.setProperty('--gold', THEMES[key].css.gold);
+  document.documentElement.style.setProperty('--gold-strong', THEMES[key].css.goldStrong);
+  btnTheme.textContent = `🎨 ${THEMES[key].name}`;
+  if (save) {
+    try {
+      localStorage.setItem(THEME_KEY, key);
+    } catch (err) {
+      /* ignore */
+    }
+  }
+  return key;
+}
+
+function loadTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) || 'emerald';
+  } catch (err) {
+    return 'emerald';
+  }
+}
+
+btnTheme.addEventListener('click', () => {
+  const cur = scene.themeKey;
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length];
+  applyTheme(next);
+  setStatus(`已切换主题：${THEMES[next].name}`, { lock: 1600 });
 });
 
 const MusicBox = (() => {
@@ -727,6 +775,15 @@ if (new URLSearchParams(location.search).has('debug')) window.__ctScene = scene;
 
 updateCountdown();
 setInterval(updateCountdown, 60000);
+applyTheme(loadTheme(), { save: false });
+if (isWeChat) {
+  $('#wechatTip').hidden = false;
+  document.body.classList.add('has-wechat-tip');
+  $('#wechatTipClose').addEventListener('click', () => {
+    $('#wechatTip').hidden = true;
+    document.body.classList.remove('has-wechat-tip');
+  });
+}
 initPhotos().catch((err) => console.error('photo init failed', err));
 requestAnimationFrame(frame);
 
