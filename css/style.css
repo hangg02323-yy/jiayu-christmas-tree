@@ -157,59 +157,6 @@ body.theme-ice {
   color: #ffe9c4;
 }
 
-.brand .sub {
-  margin: 18px 0 0;
-  font-size: 12px;
-  line-height: 1.7;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-}
-
-.top-right {
-  text-align: right;
-  padding-top: 4px;
-}
-
-.countdown {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: rgba(244, 239, 255, 0.85);
-  white-space: nowrap;
-}
-
-.countdown b {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--gold);
-  letter-spacing: 0;
-}
-
-.countdown .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--gold-strong);
-  box-shadow: 0 0 12px 2px rgba(255, 190, 92, 0.75);
-  align-self: center;
-}
-
-.countdown-note {
-  margin-top: 10px;
-  font-size: 9px;
-  letter-spacing: 0.2em;
-  color: rgba(230, 224, 245, 0.38);
-}
-
 /* ---------- 右侧玩法面板 ---------- */
 .guide {
   position: fixed;
@@ -616,27 +563,6 @@ body.ui-hidden .wechat-tip {
     font-size: clamp(32px, 8.4vw, 56px);
   }
 
-  .brand .sub {
-    margin-top: 12px;
-    font-size: 10.5px;
-    letter-spacing: 0.1em;
-    max-width: 210px;
-  }
-
-  .countdown {
-    padding: 7px 12px;
-    font-size: 10.5px;
-    gap: 5px;
-  }
-
-  .countdown b {
-    font-size: 18px;
-  }
-
-  .countdown-note {
-    display: none;
-  }
-
   .camera-box {
     left: auto;
     right: calc(14px + var(--safe-r));
@@ -712,10 +638,6 @@ body.ui-hidden .wechat-tip {
 @media (max-height: 560px) and (orientation: landscape) {
   .brand h1 {
     font-size: clamp(28px, 6vh, 46px);
-  }
-
-  .brand .sub {
-    display: none;
   }
 
   .guide {

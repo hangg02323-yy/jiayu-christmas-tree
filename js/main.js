@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=6';
+import { TreeScene, THEMES } from './tree-scene.js?v=7';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -60,35 +60,6 @@ function setStatus(text, { error = false, lock = 0 } = {}) {
   statusText.textContent = text;
   statusEl.classList.toggle('error', !!error);
   if (lock) statusLockUntil = performance.now() + lock;
-}
-
-/* ------------------------------------------------------------------ */
-/* 倒计时到 12.25                                                      */
-/* ------------------------------------------------------------------ */
-let countdownLabel = '';
-
-function updateCountdown() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const start = new Date(year, 11, 25, 0, 0, 0);
-  const end = new Date(year, 11, 26, 0, 0, 0);
-  let target = start;
-  if (now >= end) target = new Date(year + 1, 11, 25, 0, 0, 0);
-  const days = Math.max(0, Math.ceil((target - now) / 86400000));
-  const cdPrefix = $('#cdPrefix');
-  const cdDays = $('#cdDays');
-  const cdSuffix = $('#cdSuffix');
-  if (days === 0) {
-    cdPrefix.textContent = '今天就是';
-    cdDays.textContent = '12.25';
-    cdSuffix.textContent = '· 圣诞快乐';
-    countdownLabel = '12.25 · 圣诞快乐';
-  } else {
-    cdPrefix.textContent = '距离 12.25 还有';
-    cdDays.textContent = String(days);
-    cdSuffix.textContent = '天';
-    countdownLabel = `12.25 还有 ${days} 天`;
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -549,7 +520,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=6');
+      const { HandController } = await import('./gestures.js?v=7');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -816,7 +787,7 @@ btnMusic.addEventListener('click', async () => {
 btnSave.addEventListener('click', () => {
   try {
     setStatus('正在生成画面…', { lock: 1200 });
-    const url = scene.exportPNG('Merry Christmas', countdownLabel);
+    const url = scene.exportPNG('Merry Christmas');
     shotImage.src = url;
     shotDownload.href = url;
     shotModal.hidden = false;
@@ -854,8 +825,6 @@ function frame(now) {
 /* ------------------------------------------------------------------ */
 if (new URLSearchParams(location.search).has('debug')) window.__ctScene = scene;
 
-updateCountdown();
-setInterval(updateCountdown, 60000);
 applyTheme(loadTheme(), { save: false });
 if (isWeChat) {
   $('#wechatTip').hidden = false;

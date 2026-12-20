@@ -1,5 +1,5 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
-import * as THREE from '../vendor/three.module.min.js?v=6';
+import * as THREE from '../vendor/three.module.min.js?v=7';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
 export const THEMES = {
@@ -808,8 +808,8 @@ export class TreeScene {
     this.rotationTarget += delta;
   }
 
-  // 导出当前画面（带背景、标题与倒计时）
-  exportPNG(title = 'Merry Christmas', countdown = '') {
+  // 导出当前画面（带背景与标题）
+  exportPNG(title = 'Merry Christmas') {
     this.renderer.render(this.scene, this.camera);
     const src = this.renderer.domElement;
     const out = document.createElement('canvas');
@@ -839,13 +839,6 @@ export class TreeScene {
     g.fillText('Christmas', W * 0.055, H * 0.28 + 76 * scale);
 
     g.shadowBlur = 0;
-    if (countdown) {
-      g.fillStyle = 'rgba(240,233,255,0.88)';
-      g.font = `${Math.round(20 * scale)}px system-ui, sans-serif`;
-      g.textAlign = 'right';
-      g.fillText(countdown, W * 0.945, H * 0.16);
-      g.textAlign = 'left';
-    }
     return out.toDataURL('image/png');
   }
 }
