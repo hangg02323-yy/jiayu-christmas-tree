@@ -150,26 +150,37 @@ export class HandController {
     const mcp = lm[9];
     const scale = Math.max(0.02, dist(lm, 0, 9));
 
-    // 四指（食指、中指、无名指、小指）是否伸直：指尖比近端指节离手腕更远
-    let extended = 0;
-    const extFingers = [];
-    const fingers = [
-      [8, 6],
-      [12, 10],
-      [16, 14],
-      [20, 18],
-    ];
-    for (const [tip, pip] of fingers) {
-      const out = dist(lm, tip, 0) > dist(lm, pip, 0) * 1.13;
-      extFingers.push(out);
-      if (out) extended++;
+    // 掌心中心（手腕 + 四个指根）
+    let pcx = 0;
+    let pcy = 0;
+    let pcz = 0;
+    for (const id of [0, 5, 9, 13, 17]) {
+      pcx += lm[id].x;
+      pcy += lm[id].y;
+      pcz += lm[id].z || 0;
     }
+    pcx /= 5;
+    pcy /= 5;
+    pcz /= 5;
+    const palmD = (id) =>
+      Math.hypot(lm[id].x - pcx, lm[id].y - pcy, (lm[id].z || 0) - pcz);
+
+    // 四指（食指、中指、无名指、小指）是否伸直：
+    // 指尖离掌心中心的距离 / 手掌大小，比「指尖 vs 指节」更抗抖动
+    const tipRatios = [8, 12, 16, 20].map((tip) => palmD(tip) / scale);
+    const extFingers = tipRatios.map((r) => r > 1.15);
+    const extended = extFingers.filter(Boolean).length;
 
     const thumbIndex = dist(lm, 4, 8) / scale;
     this.pinchDist = thumbIndex;
 
-    // 比耶 ✌️：食指和中指伸直，无名指和小指收拢
-    const peace = extFingers[0] && extFingers[1] && !extFingers[2] && !extFingers[3];
+    // 比耶 ✌️：食指和中指明显伸直，无名指和小指没有明显伸出（放宽到 1.35，
+    // 真实的比耶手势里无名指常常会稍微露出来一点）
+    const peace =
+      tipRatios[0] > 1.35 &&
+      tipRatios[1] > 1.35 &&
+      tipRatios[2] < 1.35 &&
+      tipRatios[3] < 1.35;
 
     // 食指指尖要伸出手掌（超过指根）才算「捏合」，避免握拳时拇指和食指
     // 靠在一起被误判成拿照片

@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js';
+import { TreeScene, THEMES } from './tree-scene.js?v=6';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -25,6 +25,7 @@ const shotModal = $('#shotModal');
 const shotImage = $('#shotImage');
 const shotDownload = $('#shotDownload');
 const hintToast = $('#hintToast');
+const cameraTag = $('#cameraTag');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
@@ -518,6 +519,9 @@ canvas.addEventListener('pointercancel', (e) => {
 let gestureOn = false;
 let prevGesture = 'none';
 let lastGestureUi = 0;
+let peaceArmed = true;   // 比耶手势需要稳定保持一小段时间才触发，避免抖动
+let peaceHoldTime = 0;
+let peaceGapTime = 0;
 
 function gestureErrorMessage(err) {
   const name = err && err.name;
@@ -545,13 +549,16 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js');
+      const { HandController } = await import('./gestures.js?v=6');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
     await hand.start();
     gestureOn = true;
     prevGesture = 'none';
+    peaceArmed = true;
+    peaceHoldTime = 0;
+    peaceGapTime = 0;
     btnGesture.textContent = '✋ 手势已开启';
     btnGesture.classList.add('on');
     setStatus('把手放进取景框 · 握拳聚树 / 张掌散开 / 捏合照 / 移动手掌转动', { lock: 2200 });
@@ -571,6 +578,9 @@ function disableGesture() {
   if (hand) hand.stop();
   gestureOn = false;
   prevGesture = 'none';
+  peaceArmed = true;
+  peaceHoldTime = 0;
+  peaceGapTime = 0;
   cameraBox.hidden = true;
   btnGesture.textContent = '✋ 开启手势';
   btnGesture.classList.remove('on');
@@ -583,7 +593,7 @@ btnGesture.addEventListener('click', () => {
   else enableGesture();
 });
 
-function applyGesture(now) {
+function applyGesture(now, dt) {
   if (!hand) return;
   hand.update(now);
   const state = hand.state;
@@ -598,7 +608,18 @@ function applyGesture(now) {
   if (state === 'pinch' && prevGesture !== 'pinch') scene.pickNext();
   else if (state !== 'pinch' && prevGesture === 'pinch') scene.clearSelection();
 
-  if (state === 'peace' && prevGesture !== 'peace') {
+  // 比耶：连续保持约 0.3 秒才切换一次照片墙，避免识别抖动导致刚打开又关上
+  if (state === 'peace') {
+    peaceGapTime = 0;
+    if (peaceArmed) peaceHoldTime += dt;
+  } else {
+    peaceGapTime += dt;
+    if (peaceGapTime > 0.12) peaceHoldTime = 0;
+    if (!peaceArmed && peaceGapTime >= 0.35) peaceArmed = true;
+  }
+  if (peaceArmed && peaceHoldTime >= 0.3) {
+    peaceArmed = false;
+    peaceHoldTime = 0;
     scene.setPhotoWall(!scene.wallMode);
     setStatus(
       scene.wallMode ? '✌️ 比耶 · 照片墙已打开（再比一次收起）' : '✌️ 比耶 · 照片墙已收起',
@@ -615,8 +636,13 @@ function applyGesture(now) {
   }
   prevGesture = state;
 
-  if (now >= statusLockUntil && now - lastGestureUi > 180) {
+  if (now - lastGestureUi > 140) {
     lastGestureUi = now;
+    const gestureBadge = { fist: '✊ 握拳', open: '🖐 张开', pinch: '🤏 捏合', peace: '✌️ 比耶' };
+    if (cameraTag) {
+      cameraTag.textContent = hand.present ? gestureBadge[state] || '✋ 识别中' : '把手放进取景框';
+    }
+    if (now < statusLockUntil) return;
     if (!hand.present) {
       setStatus('把手放进取景框里，手心对着摄像头');
     } else if (state === 'pinch') {
@@ -817,7 +843,7 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000)) || 0;
   lastFrame = now;
 
-  if (gestureOn) applyGesture(now);
+  if (gestureOn) applyGesture(now, dt);
 
   scene.update(dt);
   updateMorphUI();
