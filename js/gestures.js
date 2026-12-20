@@ -4,11 +4,18 @@ import { FilesetResolver, HandLandmarker } from '../vendor/mediapipe/vision_bund
 const WASM_URL = new URL('../vendor/mediapipe/wasm/', import.meta.url).href;
 const MODEL_URL = new URL('../assets/hand_landmarker.task', import.meta.url).href;
 
-function dist(lm, a, b) {
-  const dx = lm[a].x - lm[b].x;
-  const dy = lm[a].y - lm[b].y;
-  const dz = (lm[a].z || 0) - (lm[b].z || 0);
-  return Math.hypot(dx, dy, dz);
+const DEFAULT_ASPECT = 4 / 3;
+
+// 在 b 点量 a-b-c 的夹角（度）：180° 表示伸直，0° 表示完全折回
+function angleAt(a, b, c) {
+  const v1x = a.x - b.x;
+  const v1y = a.y - b.y;
+  const v2x = c.x - b.x;
+  const v2y = c.y - b.y;
+  const len = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+  if (len < 1e-8) return 0;
+  const cos = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / len));
+  return (Math.acos(cos) * 180) / Math.PI;
 }
 
 export class HandController {
@@ -21,6 +28,7 @@ export class HandController {
     this.stream = null;
     this.running = false;
     this.loading = false;
+    this.aspect = DEFAULT_ASPECT;
 
     this.lastVideoTime = -1;
     this.lastDetectAt = 0;
@@ -87,6 +95,9 @@ export class HandController {
     this.video.setAttribute('playsinline', '');
     this.video.muted = true;
     await this.video.play();
+    if (this.video.videoWidth && this.video.videoHeight) {
+      this.aspect = this.video.videoWidth / this.video.videoHeight;
+    }
     this.lastVideoTime = -1;
   }
 
@@ -126,9 +137,12 @@ export class HandController {
       return;
     }
     const landmarks = result && result.landmarks && result.landmarks[0];
+    if (this.video.videoWidth && this.video.videoHeight) {
+      this.aspect = this.video.videoWidth / this.video.videoHeight;
+    }
 
     if (!landmarks) {
-      if (now - this.lastSeenAt > 260) {
+      if (now - this.lastSeenAt > 350) {
         this.present = false;
         this.state = 'none';
         this.prevPalmX = null;
@@ -141,61 +155,52 @@ export class HandController {
 
     this.lastSeenAt = now;
     this.present = true;
-    this._analyze(landmarks);
+    this._analyze(landmarks, this.aspect);
     this._drawOverlay(landmarks);
   }
 
-  _analyze(lm) {
-    const wrist = lm[0];
-    const mcp = lm[9];
-    const scale = Math.max(0.02, dist(lm, 0, 9));
+  _analyze(lm, aspect = DEFAULT_ASPECT) {
+    // 把 MediaPipe 的归一化坐标按视频宽高比拉成等比坐标，
+    // 否则 4:3 / 竖屏画面会把手指角度和距离算歪
+    const a = aspect || DEFAULT_ASPECT;
+    const pts = lm.map((p) => ({ x: p.x * a, y: p.y }));
+    const d = (i, j) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
 
-    // 掌心中心（手腕 + 四个指根）
-    let pcx = 0;
-    let pcy = 0;
-    let pcz = 0;
-    for (const id of [0, 5, 9, 13, 17]) {
-      pcx += lm[id].x;
-      pcy += lm[id].y;
-      pcz += lm[id].z || 0;
-    }
-    pcx /= 5;
-    pcy /= 5;
-    pcz /= 5;
-    const palmD = (id) =>
-      Math.hypot(lm[id].x - pcx, lm[id].y - pcy, (lm[id].z || 0) - pcz);
+    const scale = Math.max(0.02, d(0, 9));
 
-    // 四指（食指、中指、无名指、小指）是否伸直：
-    // 指尖离掌心中心的距离 / 手掌大小，比「指尖 vs 指节」更抗抖动
-    const tipRatios = [8, 12, 16, 20].map((tip) => palmD(tip) / scale);
-    const extFingers = tipRatios.map((r) => r > 1.15);
-    const extended = extFingers.filter(Boolean).length;
+    // 四指在近端指节（PIP）的弯曲角度：越接近 180° 越直，越小越弯
+    const fingers = [
+      [5, 6, 8],   // 食指 MCP-PIP-TIP
+      [9, 10, 12], // 中指
+      [13, 14, 16],// 无名指
+      [17, 18, 20],// 小指
+    ];
+    const curl = fingers.map(([mcp, pip, tip]) =>
+      angleAt(pts[mcp], pts[pip], pts[tip])
+    );
+    const extArr = curl.map((deg) => deg > 140);
+    const extended = extArr.filter(Boolean).length;
 
-    const thumbIndex = dist(lm, 4, 8) / scale;
+    // 比耶 ✌️：食指中指伸直，无名指小指收拢（用角度判断，不受手指长短/透视影响）
+    const peace = extArr[0] && extArr[1] && !extArr[2] && !extArr[3];
+
+    // 捏合：拇指尖到食指尖的距离（按手掌大小归一化）
+    const thumbIndex = d(4, 8) / scale;
     this.pinchDist = thumbIndex;
 
-    // 比耶 ✌️：食指和中指明显伸直，无名指和小指没有明显伸出（放宽到 1.35，
-    // 真实的比耶手势里无名指常常会稍微露出来一点）
-    const peace =
-      tipRatios[0] > 1.35 &&
-      tipRatios[1] > 1.35 &&
-      tipRatios[2] < 1.35 &&
-      tipRatios[3] < 1.35;
-
-    // 食指指尖要伸出手掌（超过指根）才算「捏合」，避免握拳时拇指和食指
-    // 靠在一起被误判成拿照片
-    const indexOut = dist(lm, 8, 0) > dist(lm, 5, 0) * 0.98;
+    // 食指指尖要伸到食指指根之外才算捏合，避免握拳时拇指食指贴近误判
+    const indexOut = d(8, 0) > d(5, 0) * 0.94;
 
     // 捏合滞回
     if (peace) {
       this.pinchActive = false;
     } else if (this.pinchActive) {
-      if (thumbIndex > 0.52 || !indexOut) this.pinchActive = false;
-    } else if (thumbIndex < 0.36 && indexOut) {
+      if (thumbIndex > 0.58 || !indexOut) this.pinchActive = false;
+    } else if (thumbIndex < 0.4 && indexOut) {
       this.pinchActive = true;
     }
 
-    // 掌心位置（手腕 + 四个指根平均）
+    // 掌心位置（原始归一化坐标），轻微平滑后用于旋转
     let px = 0;
     let py = 0;
     const ids = [0, 5, 9, 13, 17];
@@ -205,20 +210,24 @@ export class HandController {
     }
     px /= ids.length;
     py /= ids.length;
-    this.palmX = px;
+    this.palmX = this.prevPalmX === null ? px : this.palmX + (px - this.palmX) * 0.55;
     this.palmY = py;
-
     if (this.prevPalmX !== null) {
-      this.deltaX = px - this.prevPalmX;
+      this.deltaX = this.palmX - this.prevPalmX;
     }
-    this.prevPalmX = px;
+    this.prevPalmX = this.palmX;
 
     if (peace) this.state = 'peace';
     else if (this.pinchActive) this.state = 'pinch';
-    else if (extended >= 4) this.state = 'open';
+    else if (extended >= 3) this.state = 'open';
     else if (extended <= 1) this.state = 'fist';
     else this.state = 'none';
 
+    this.debug = {
+      curl: curl.map((v) => Math.round(v)),
+      thumbIndex: +thumbIndex.toFixed(2),
+      extended,
+    };
     this.confidence = 1;
   }
 
