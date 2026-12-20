@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=22';
+import { TreeScene, THEMES } from './tree-scene.js?v=25';
 import { Fireworks } from './fireworks.js?v=16';
 
 const $ = (sel) => document.querySelector(sel);
@@ -324,7 +324,7 @@ function makePlaceholder(index) {
 /* 照片加载 / 上传                                                     */
 /* ------------------------------------------------------------------ */
 const STORAGE_KEY = 'ct3d.photos.v1' + KEY_SUFFIX;
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 20;
 const CAPTIONS = [
   'Winter lights',
   'Warm wishes',
@@ -387,7 +387,8 @@ async function loadFriendAlbumItems() {
 
 async function makeDefaultItems() {
   if (ALBUM_NAME) return loadFriendAlbumItems();
-  return Array.from({ length: 8 }, (_, i) => ({ type: 'image', src: `./assets/jiayu/${i + 1}.jpg` }));
+  // 本地预览：重复 8 张凑满 20 张
+  return Array.from({ length: 20 }, (_, i) => ({ type: 'image', src: `./assets/jiayu/${(i % 8) + 1}.jpg` }));
 }
 
 function isEmptyFriendAlbum() {

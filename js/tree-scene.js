@@ -836,6 +836,8 @@ export class TreeScene {
     this.pickCursor = 0;
 
     const n = list.length;
+    // 照片多时整体缩小，避免在树上互相遮挡
+    this._photoScale = n <= 8 ? 1 : Math.max(0.5, Math.sqrt(8 / n));
     await Promise.all(list.map(async (raw, i) => {
       const item = typeof raw === 'string' ? { src: raw } : raw || {};
       let tex;
@@ -858,13 +860,14 @@ export class TreeScene {
       const tilt = rand(-0.11, 0.11);
       mat.rotation = tilt;
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(PHOTO_W, PHOTO_H, 1);
+      sprite.scale.set(PHOTO_W * this._photoScale, PHOTO_H * this._photoScale, 1);
       sprite.renderOrder = 2;
 
-      // 沿着螺旋均匀挂在树表面
-      const t = 0.14 + 0.78 * ((i + 0.5) / n);
-      const ang = t * TREE_TURNS * TAU * 0.42 + Math.PI * 0.45 + (i % 2 ? 0.38 : -0.1);
-      const r = TREE_R * (1 - t) * 1.06 + 0.16;
+      // 越往下照片越多（三角分布），并贴着树冠表面错落悬挂
+      const u = (i + 0.5) / n;
+      const t = 0.06 + 0.8 * (1 - Math.sqrt(1 - u));
+      const ang = i * 2.39996 + Math.PI * 0.45;
+      const r = TREE_R * (1 - t) * 1.0 + 0.05;
       const basePos = new THREE.Vector3(
         Math.cos(ang) * r,
         -TREE_H / 2 + t * TREE_H,
@@ -875,6 +878,8 @@ export class TreeScene {
       const photo = {
         sprite,
         basePos,
+        t,
+        radius: r,
         tilt,
         bobPhase: rand(0, TAU),
         sideOffset: rand(-0.12, 0.12),
@@ -1047,7 +1052,11 @@ export class TreeScene {
             tx = p.basePos.x * c + p.basePos.z * s;
             tz = -p.basePos.x * s + p.basePos.z * c;
             ty = p.basePos.y + Math.sin(this.time * 1.1 + p.bobPhase) * 0.055;
-            ts = this.photosShown ? 1 : 0.06;
+            // 越往上略小；转到树后方时逐渐缩小，形成远近层次
+            const heightK = 1 - 0.16 * Math.min(1, Math.max(0, (p.t - 0.06) / 0.8));
+            const depthN = Math.min(1, Math.max(-1, tz / Math.max(0.6, p.radius)));
+            const depthK = 0.82 + 0.18 * (depthN * 0.5 + 0.5);
+            ts = (this.photosShown ? 1 : 0.06) * this._photoScale * heightK * depthK;
             tiltT = p.tilt;
             op = this.photosShown ? 0.93 : 0;
           }
