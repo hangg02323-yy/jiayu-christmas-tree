@@ -1,0 +1,646 @@
+:root {
+  --gold: #ffd98c;
+  --gold-strong: #ffbe5c;
+  --ink: #f4efff;
+  --muted: rgba(230, 224, 245, 0.62);
+  --glass: rgba(12, 14, 34, 0.56);
+  --line: rgba(255, 255, 255, 0.14);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #05060f;
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 38%, #211a4e 0%, #0d1026 48%, #05060f 100%);
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+#scene:active {
+  cursor: grabbing;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(2, 3, 10, 0.55) 100%);
+  z-index: 1;
+}
+
+/* ---------- 顶部 ---------- */
+.hud-top {
+  position: fixed;
+  top: calc(22px + var(--safe-t));
+  left: calc(26px + var(--safe-l));
+  right: calc(26px + var(--safe-r));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  font-weight: 400;
+  font-style: italic;
+  font-size: clamp(40px, 6.2vw, 84px);
+  line-height: 0.84;
+  letter-spacing: -0.04em;
+  color: #fff;
+  text-shadow: 0 4px 40px rgba(232, 213, 255, 0.4), 0 0 2px rgba(255, 255, 255, 0.5);
+}
+
+.brand h1 em {
+  font-style: italic;
+  color: #ffe9c4;
+}
+
+.brand .sub {
+  margin: 18px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.top-right {
+  text-align: right;
+  padding-top: 4px;
+}
+
+.countdown {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: rgba(244, 239, 255, 0.85);
+  white-space: nowrap;
+}
+
+.countdown b {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--gold);
+  letter-spacing: 0;
+}
+
+.countdown .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-strong);
+  box-shadow: 0 0 12px 2px rgba(255, 190, 92, 0.75);
+  align-self: center;
+}
+
+.countdown-note {
+  margin-top: 10px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: rgba(230, 224, 245, 0.38);
+}
+
+/* ---------- 右侧玩法面板 ---------- */
+.guide {
+  position: fixed;
+  right: calc(22px + var(--safe-r));
+  top: 50%;
+  transform: translateY(-50%);
+  width: 218px;
+  padding: 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 4;
+}
+
+.guide-title {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: rgba(255, 217, 140, 0.8);
+  padding: 2px 6px 4px;
+  text-transform: uppercase;
+}
+
+.guide-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  touch-action: manipulation;
+}
+
+button.guide-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+button.guide-item:active {
+  transform: scale(0.98);
+}
+
+.guide-item.static {
+  cursor: default;
+}
+
+.guide-item.active {
+  background: rgba(255, 205, 120, 0.13);
+  border-color: rgba(255, 205, 120, 0.42);
+}
+
+.guide-item .ico {
+  width: 26px;
+  text-align: center;
+  font-size: 19px;
+  line-height: 1;
+  flex: none;
+  filter: drop-shadow(0 0 8px rgba(255, 220, 160, 0.35));
+}
+
+.guide-item .txt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-item b {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: rgba(255, 250, 240, 0.95);
+}
+
+.guide-item small {
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(230, 224, 245, 0.55);
+}
+
+.guide-foot {
+  margin-top: 3px;
+  padding: 8px 6px 1px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: rgba(230, 224, 245, 0.5);
+}
+
+.guide-foot button {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: rgba(255, 217, 140, 0.85);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+/* ---------- 摄像头预览 ---------- */
+.camera-box {
+  position: fixed;
+  left: calc(22px + var(--safe-l));
+  bottom: calc(96px + var(--safe-b));
+  width: 140px;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #000;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+
+.camera-box[hidden] {
+  display: none;
+}
+
+.camera-box video,
+.camera-box canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-box video {
+  transform: scaleX(-1);
+}
+
+.camera-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 240, 210, 0.9);
+  white-space: nowrap;
+}
+
+/* ---------- 状态条 ---------- */
+.status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + var(--safe-b));
+  transform: translateX(-50%);
+  max-width: min(92vw, 620px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 10, 24, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  color: rgba(240, 235, 255, 0.88);
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.3s ease;
+}
+
+.status.error {
+  color: #ffc7c7;
+  border-color: rgba(255, 120, 120, 0.4);
+}
+
+.status .pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: #7dffb0;
+  box-shadow: 0 0 10px 2px rgba(125, 255, 176, 0.7);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.status.error .pulse {
+  background: #ff8a8a;
+  box-shadow: 0 0 10px 2px rgba(255, 138, 138, 0.7);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- 底部工具栏 ---------- */
+.toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + var(--safe-b));
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: max-content;
+  max-width: 96vw;
+  z-index: 7;
+}
+
+.toolbar button {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(18, 20, 44, 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--ink);
+  padding: 10px 16px;
+  font: 500 13px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+
+.toolbar button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.toolbar button:active {
+  transform: scale(0.96);
+}
+
+.toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.toolbar button.primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, #ffe6b0, #ffbd5a);
+  color: #2b1b06;
+  font-weight: 700;
+  box-shadow: 0 8px 26px rgba(255, 180, 80, 0.32);
+}
+
+.toolbar button.primary:hover {
+  background: linear-gradient(180deg, #fff0c8, #ffc76f);
+}
+
+.toolbar button.primary.on {
+  background: rgba(18, 20, 44, 0.68);
+  color: var(--gold);
+  border-color: rgba(255, 205, 120, 0.5);
+  box-shadow: none;
+}
+
+.toolbar button.on:not(.primary) {
+  border-color: rgba(255, 205, 120, 0.5);
+  color: var(--gold);
+}
+
+/* ---------- 保存画面弹层 ---------- */
+.shot-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(3, 4, 12, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(18px + var(--safe-t)) 18px calc(18px + var(--safe-b));
+}
+
+.shot-modal[hidden] {
+  display: none;
+}
+
+.shot-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.shot-panel img {
+  max-width: min(86vw, 900px);
+  max-height: 74vh;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+  -webkit-touch-callout: default;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
+.shot-panel p {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.shot-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.shot-actions a,
+.shot-actions button {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  padding: 9px 18px;
+  font: 500 13px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.shot-actions a {
+  background: linear-gradient(180deg, #ffe6b0, #ffbd5a);
+  color: #2b1b06;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+/* ---------- 平板竖屏 / 窄屏 ---------- */
+@media (max-width: 900px), (orientation: portrait) {
+  .hud-top {
+    top: calc(16px + var(--safe-t));
+    left: calc(16px + var(--safe-l));
+    right: calc(14px + var(--safe-r));
+    gap: 10px;
+  }
+
+  .brand h1 {
+    font-size: clamp(32px, 8.4vw, 56px);
+  }
+
+  .brand .sub {
+    margin-top: 12px;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    max-width: 210px;
+  }
+
+  .countdown {
+    padding: 7px 12px;
+    font-size: 10.5px;
+    gap: 5px;
+  }
+
+  .countdown b {
+    font-size: 18px;
+  }
+
+  .countdown-note {
+    display: none;
+  }
+
+  .camera-box {
+    left: auto;
+    right: calc(14px + var(--safe-r));
+    bottom: auto;
+    top: calc(86px + var(--safe-t));
+    width: 104px;
+  }
+
+  .guide {
+    top: auto;
+    bottom: calc(126px + var(--safe-b));
+    left: calc(12px + var(--safe-l));
+    right: calc(12px + var(--safe-r));
+    width: auto;
+    transform: none;
+    padding: 8px;
+    border-radius: 18px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .guide-title {
+    display: none;
+  }
+
+  .guide-item {
+    flex: 1 1 calc(50% - 6px);
+    width: auto;
+    padding: 7px 8px;
+    gap: 7px;
+    border-radius: 11px;
+  }
+
+  .guide-item .ico {
+    width: 20px;
+    font-size: 16px;
+  }
+
+  .guide-item b {
+    font-size: 11.5px;
+  }
+
+  .guide-item small {
+    font-size: 9px;
+  }
+
+  .guide-foot {
+    flex: 1 1 100%;
+    padding: 5px 6px 0;
+    font-size: 9.5px;
+  }
+
+  .status {
+    bottom: calc(74px + var(--safe-b));
+    font-size: 11px;
+    padding: 7px 12px;
+    max-width: 94vw;
+  }
+
+  .toolbar {
+    gap: 6px;
+    max-width: 97vw;
+    bottom: calc(12px + var(--safe-b));
+  }
+
+  .toolbar button {
+    padding: 9px 12px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .brand h1 {
+    font-size: clamp(28px, 6vh, 46px);
+  }
+
+  .brand .sub {
+    display: none;
+  }
+
+  .guide {
+    padding: 8px;
+    width: 196px;
+    gap: 4px;
+  }
+
+  .guide-item {
+    padding: 5px 8px;
+  }
+
+  .guide-item small {
+    display: none;
+  }
+
+  .guide-foot {
+    display: none;
+  }
+
+  .camera-box {
+    width: 112px;
+  }
+
+  .status {
+    bottom: calc(66px + var(--safe-b));
+  }
+
+  .toolbar button {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status .pulse {
+    animation: none;
+  }
+}

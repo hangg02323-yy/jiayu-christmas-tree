@@ -1,0 +1,110 @@
+# 🎄 星光圣诞树 · 3D 粒子照片树
+
+一个可以直接在 iPad / 电脑浏览器打开的手势交互 3D 粒子圣诞树：
+几万颗粒子聚成一棵会发光的圣诞树，散开成星河；上传自己的照片挂到树上；
+打开摄像头后，可以用手势聚树、散星河、拿照片、转动圣诞树。
+
+视频同款风格：`Merry Christmas`、距离 `12.25` 倒计时、聚成一棵树 / 散成星河 / 拿起照片 / 转动。
+
+## 功能
+
+- **3D 粒子圣诞树**：Three.js + 自定义着色器，约 1.3 万（平板）/ 2.6 万（电脑）粒子，螺旋树形 ↔ 三臂星河实时插值
+- **照片挂树**：上传本地照片（最多 10 张，自动压缩并保存在本机浏览器），变成拍立得挂在树上；点击 / 双指捏合放大，松开收回
+- **摄像头手势**（MediaPipe HandLandmarker，本地推理，画面不上传）：
+  - ✊ 握拳 → 聚成一棵树
+  - 🖐 张开手掌 → 散成星河
+  - 🤏 拇指食指捏合 → 依次拿起照片，松开收回
+  - ✋ 左右移动手掌 → 转动圣诞树
+- **触摸 / 鼠标兜底**：单指拖动旋转、点击照片放大、点右侧面板切换聚树 / 散开，不开启摄像头也能玩
+- **氛围细节**：下雪、树顶星呼吸、背景星空、倒计时、可选的 Web Audio 音乐盒（Jingle Bells，无需音频文件）
+- **保存画面**：导出带背景、标题、倒计时的 PNG，iPad 上长按图片即可存进相册
+
+## 文件结构
+
+```
+christmas-tree-3d/
+├── index.html                  页面与 UI
+├── css/style.css               样式（含 iPad 竖屏 / 横屏适配）
+├── js/main.js                  交互主逻辑（照片、手势、音乐、导出）
+├── js/tree-scene.js            Three.js 粒子树 / 星河 / 下雪 / 照片场景
+├── js/gestures.js              摄像头 + MediaPipe 手势识别
+├── vendor/
+│   ├── three.module.min.js     Three.js r160
+│   └── mediapipe/              MediaPipe tasks-vision 0.10.14 + wasm
+├── assets/hand_landmarker.task 手部关键点模型（7.5MB）
+├── .nojekyll                   GitHub Pages 关闭 Jekyll 处理
+└── README.md
+```
+
+所有依赖（Three.js、MediaPipe wasm、手部模型）都放在仓库里，**不依赖外部 CDN**，国内网络也能正常加载。
+
+## 部署到 GitHub Pages（iPad 用这个）
+
+> 摄像头只在 `https://` 或 `localhost` 下可用。GitHub Pages 免费提供 HTTPS，最适合平板使用。
+
+### 1. 在 GitHub 新建仓库
+
+打开 [github.com/new](https://github.com/new)，仓库名例如 `christmas-tree`，选择 **Public**，不要勾选 README / .gitignore，点 Create repository。
+
+### 2. 把整个文件夹推上去
+
+在存放本项目的电脑上执行（把 `<你的用户名>` 换成你的 GitHub 用户名）：
+
+```bash
+cd christmas-tree-3d
+git init
+git add .
+git commit -m "圣诞树"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/christmas-tree.git
+git push -u origin main
+```
+
+如果 `git push` 提示登录，用 GitHub 用户名 + Personal Access Token（在 GitHub → Settings → Developer settings → Personal access tokens 生成），或者直接用 GitHub Desktop 上传整个文件夹。
+
+> 也可以在 GitHub 网页上 Add file → Upload files，把 `christmas-tree-3d` 文件夹里的**所有文件和子文件夹**拖进去（要保持目录结构），再 Commit changes。
+
+### 3. 打开 Pages
+
+仓库页面 → **Settings** → 左侧 **Pages** → Build and deployment：
+- Source 选 **Deploy from a branch**
+- Branch 选 **main**，目录选 **/ (root)** → **Save**
+
+等 1～2 分钟，页面上方会出现网址：
+
+```
+https://<你的用户名>.github.io/christmas-tree/
+```
+
+### 4. 在 iPad 上使用
+
+1. 用 Safari 打开上面的网址
+2. 点底部 **「✋ 开启手势」** → 允许摄像头
+3. 把 iPad 支起来、手放在取景框里即可；如果摄像头权限被拒，到 `设置 → Safari 浏览器 → 摄像头` 里改成「询问」或「允许」
+4. 点 **「＋ 上传照片」** 选自己的照片，会自动挂到树上并保存在这台设备上
+
+> 提示：首次打开会加载约 20MB 的本地资源（模型 7.5MB + wasm），请保持网络畅通，之后浏览器会缓存。
+
+## 本地预览
+
+```bash
+cd christmas-tree-3d
+python3 -m http.server 8000
+```
+
+电脑浏览器打开 <http://localhost:8000>（`localhost` 属于安全环境，摄像头可用）。
+平板上不能通过 `http://192.168.x.x:8000` 调用摄像头，平板请用上面的 GitHub Pages 地址。
+
+## 常见问题
+
+**iPad 上点了开启手势没反应 / 提示权限被拒？**
+确认地址是 `https://...` 开头；到 iPad 的 `设置 → Safari 浏览器 → 摄像头` 改成「询问」或「允许」，刷新页面再试。仍然不行时，触摸操作（拖动旋转、点击照片、点面板按钮）照常可用。
+
+**卡顿？**
+页面会自动按触屏设备降低粒子数（1.3 万）和渲染分辨率（DPR 上限 1.5）。如果仍然卡，可以关掉其他 App，或把 `js/tree-scene.js` 里 `lowPower ? 13000 : 26000` 的数字再调小。
+
+**想改文案 / 日期 / 照片默认图？**
+- 标题与副标题、玩法文字：`index.html`
+- 倒计时日期（目前是 12.25）：`js/main.js` 的 `updateCountdown()`
+- 默认占位插画：`js/main.js` 的 `makePlaceholder()`
+- 配色、粒子形状：`js/tree-scene.js` 的 `_buildParticles()` 与着色器
