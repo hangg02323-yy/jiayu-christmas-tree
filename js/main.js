@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=14';
-import { Fireworks } from './fireworks.js?v=14';
+import { TreeScene, THEMES } from './tree-scene.js?v=15';
+import { Fireworks } from './fireworks.js?v=15';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -846,7 +846,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=14');
+      const { HandController } = await import('./gestures.js?v=15');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -1004,7 +1004,7 @@ btnTheme.addEventListener('click', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* 音乐：唤起网易云 / QQ 音乐选歌，或播放本机音频文件                    */
+/* 音乐：网页内播放（网易云链接 / 本机音频），或唤起音乐 App             */
 /* ------------------------------------------------------------------ */
 const musicModal = $('#musicModal');
 const musicAudio = $('#musicAudio');
@@ -1012,6 +1012,9 @@ const musicTrack = $('#musicTrack');
 const musicFileInput = $('#musicFileInput');
 const musicAppTip = $('#musicAppTip');
 const musicWebFallback = $('#musicWebFallback');
+const musicLinkInput = $('#musicLinkInput');
+const musicMsg = $('#musicMsg');
+const MUSIC_KEY = 'ct3d.music.v1';
 const isIOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1020,6 +1023,7 @@ const isMobileDevice = isIOS || isAndroid;
 let musicPanelOpen = false;
 let musicUrl = '';
 let musicName = '';
+let musicKind = ''; // 'local' | 'netease' | 'direct'
 
 if (musicAppTip) {
   musicAppTip.textContent = isMobileDevice
@@ -1033,11 +1037,57 @@ function syncMusicButton() {
   btnMusic.classList.toggle('on', musicPanelOpen || playing);
 }
 
+function setMusicMsg(text, { error = false } = {}) {
+  if (!musicMsg) return;
+  if (!text) {
+    musicMsg.hidden = true;
+    musicMsg.textContent = '';
+    musicMsg.classList.remove('error');
+    return;
+  }
+  musicMsg.hidden = false;
+  musicMsg.textContent = text;
+  musicMsg.classList.toggle('error', !!error);
+}
+
+function saveMusicSource(entry) {
+  try {
+    localStorage.setItem(MUSIC_KEY, JSON.stringify(entry));
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+function loadMusicSource() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MUSIC_KEY) || 'null');
+    if (v && (v.type === 'netease' || v.type === 'direct')) return v;
+  } catch (err) {
+    /* ignore */
+  }
+  return null;
+}
+
+function clearMusicSource() {
+  try {
+    localStorage.removeItem(MUSIC_KEY);
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+function releaseLocalUrl() {
+  if (musicUrl) {
+    URL.revokeObjectURL(musicUrl);
+    musicUrl = '';
+  }
+}
+
 function openMusicPanel() {
   musicModal.hidden = false;
   musicPanelOpen = true;
   syncMusicButton();
-  setStatus('选择音乐：在音乐 App 里选歌，或播放本机音频文件', { lock: 1800 });
+  setStatus('音乐面板：在网页里播放，或打开音乐 App 后台播放', { lock: 1800 });
 }
 
 function closeMusicPanel() {
@@ -1094,6 +1144,144 @@ function openMusicApp(kind) {
 $('#musicNetEase').addEventListener('click', () => openMusicApp('netease'));
 $('#musicQQ').addEventListener('click', () => openMusicApp('qq'));
 
+function beginAudio(src, { kind, name, persistEntry = null, autoplay = true } = {}) {
+  try {
+    musicAudio.pause();
+  } catch (err) {
+    /* ignore */
+  }
+  if (kind !== 'local') releaseLocalUrl();
+  musicKind = kind;
+  musicName = name || '音乐';
+  musicTrack.textContent = musicName;
+  musicTrack.classList.add('has-track');
+  musicAudio.hidden = false;
+  musicAudio.loop = true;
+  musicAudio.src = src;
+  musicAudio.load();
+  if (persistEntry) saveMusicSource(persistEntry);
+  else if (kind === 'local') clearMusicSource();
+  setMusicMsg('');
+  if (autoplay) {
+    const p = musicAudio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        if (!musicKind) return; // 已经触发 error 事件，由错误提示接管
+        setMusicMsg('已加载音乐，点播放器上的播放键开始播放');
+        setStatus('已加载音乐，点播放器上的播放键开始播放', { lock: 2600 });
+      });
+    }
+  }
+}
+
+function remoteSrc(entry) {
+  return entry.type === 'netease'
+    ? `https://music.163.com/song/media/outer/url?id=${encodeURIComponent(entry.id)}.mp3`
+    : entry.url;
+}
+
+function remoteTitle(entry) {
+  if (entry.title) return entry.title;
+  return entry.type === 'netease' ? `网易云歌曲 #${entry.id}` : '网络音频';
+}
+
+function playRemote(entry, { autoplay = true, persist = true, silent = false } = {}) {
+  const name = remoteTitle(entry);
+  beginAudio(remoteSrc(entry), {
+    kind: entry.type,
+    name,
+    persistEntry: persist ? entry : null,
+    autoplay,
+  });
+  if (!silent) {
+    const tip = `正在网页里播放${entry.type === 'netease' ? '网易云歌曲' : '网络音频'}；如果没声音，点播放器上的播放键。`;
+    setMusicMsg(tip);
+    setStatus(`正在网页内播放：${name}`, { lock: 2400 });
+  }
+}
+
+function parseMusicInput(raw) {
+  const text = (raw || '').trim();
+  if (!text) return { type: 'empty' };
+  if (/^\d{5,}$/.test(text)) return { type: 'netease', id: text };
+  const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
+  const urlStr = urlMatch ? urlMatch[0] : text;
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(urlStr) ? urlStr : `https://${urlStr}`);
+  } catch (err) {
+    return { type: 'invalid' };
+  }
+  const host = url.hostname.toLowerCase();
+  if (host.endsWith('163cn.tv')) return { type: 'netease-short' };
+  if (host.endsWith('music.163.com')) {
+    const hashQuery = url.hash.includes('?') ? new URLSearchParams(url.hash.split('?')[1]) : null;
+    const id =
+      url.searchParams.get('id') ||
+      (hashQuery && hashQuery.get('id')) ||
+      (url.pathname.match(/\/song\/(\d+)/) || [])[1];
+    if (id && /^\d+$/.test(id)) return { type: 'netease', id };
+    return { type: 'netease-noid' };
+  }
+  if (host === 'qq.com' || host.endsWith('.qq.com')) return { type: 'qq' };
+  if (/\.(mp3|m4a|aac|wav|flac|ogg|opus)(?:$|[?#])/i.test(urlStr)) {
+    return { type: 'direct', url: urlStr };
+  }
+  return { type: 'invalid' };
+}
+
+function submitMusicLink() {
+  const raw = (musicLinkInput && musicLinkInput.value) || '';
+  const parsed = parseMusicInput(raw);
+  if (parsed.type === 'empty') {
+    setMusicMsg('请先粘贴网易云歌曲分享链接或歌曲 ID', { error: true });
+    return;
+  }
+  if (parsed.type === 'netease') {
+    const titleMatch = raw.match(/《([^》]{1,40})》/);
+    playRemote({
+      type: 'netease',
+      id: parsed.id,
+      title: titleMatch ? titleMatch[1].trim() : '',
+    });
+    return;
+  }
+  if (parsed.type === 'direct') {
+    playRemote({ type: 'direct', url: parsed.url });
+    return;
+  }
+  if (parsed.type === 'qq') {
+    setMusicMsg(
+      'QQ 音乐没有公开的网页音频地址，无法直接在网页里播放；可以选本机音频文件，或点下面的「QQ 音乐」用客户端播放。',
+      { error: true }
+    );
+    return;
+  }
+  if (parsed.type === 'netease-short') {
+    setMusicMsg('这是网易云短链接，请先在浏览器打开后复制完整歌曲链接（或直接填歌曲 ID）', {
+      error: true,
+    });
+    return;
+  }
+  if (parsed.type === 'netease-noid') {
+    setMusicMsg('这个网易云链接里没有歌曲 ID，请在歌曲页面点「分享 → 复制链接」再粘贴', {
+      error: true,
+    });
+    return;
+  }
+  setMusicMsg('没认出这个链接：请粘贴网易云歌曲分享链接、歌曲 ID 或音频直链', { error: true });
+}
+
+if (musicLinkInput) {
+  musicLinkInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      submitMusicLink();
+    }
+  });
+}
+$('#musicLinkPlay').addEventListener('click', submitMusicLink);
+
 $('#musicPick').addEventListener('click', () => musicFileInput.click());
 
 musicFileInput.addEventListener('change', () => {
@@ -1105,34 +1293,64 @@ musicFileInput.addEventListener('change', () => {
     !/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(file.name)
   ) {
     setStatus('请选择音频文件（MP3 / M4A / WAV 等）', { error: true, lock: 3000 });
+    setMusicMsg('请选择音频文件（MP3 / M4A / WAV 等）', { error: true });
     return;
   }
-  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  releaseLocalUrl();
   musicUrl = URL.createObjectURL(file);
-  musicName = file.name.replace(/\.[^.]+$/, '') || '本机音乐';
-  musicTrack.textContent = musicName;
-  musicTrack.classList.add('has-track');
-  musicAudio.hidden = false;
-  musicAudio.loop = true;
-  musicAudio.src = musicUrl;
-  musicAudio.load();
-  const p = musicAudio.play();
-  if (p && p.catch) {
-    p.catch(() => {
-      setStatus('已选择音频，点播放器上的播放键开始播放', { lock: 2600 });
-    });
-  }
+  const name = file.name.replace(/\.[^.]+$/, '') || '本机音乐';
+  beginAudio(musicUrl, { kind: 'local', name });
   setStatus(`已选择本机音乐：${musicName}`, { lock: 2400 });
 });
 
-musicAudio.addEventListener('play', syncMusicButton);
+musicAudio.addEventListener('play', () => {
+  syncMusicButton();
+  if (musicName) setStatus(`正在网页内播放：${musicName}`, { lock: 1800 });
+});
 musicAudio.addEventListener('pause', syncMusicButton);
 musicAudio.addEventListener('ended', syncMusicButton);
 musicAudio.addEventListener('error', () => {
   if (!musicAudio.src) return;
-  setStatus('这个音频无法在浏览器里播放，请换成 MP3 / M4A 文件', { error: true, lock: 4000 });
+  const remote = musicKind === 'netease' || musicKind === 'direct';
+  const text = remote
+    ? '这首歌无法在网页里播放（可能是 VIP、版权受限或链接失效）；可以换一首，或改用本机音频文件。'
+    : '这个音频无法在浏览器里播放，请换成 MP3 / M4A / WAV 文件。';
+  setStatus(text, { error: true, lock: 5500 });
+  setMusicMsg(text, { error: true });
+  if (remote) {
+    clearMusicSource();
+    musicTrack.textContent = `${musicName} · 无法播放`;
+    musicTrack.classList.remove('has-track');
+  }
+  try {
+    musicAudio.pause();
+  } catch (err) {
+    /* ignore */
+  }
+  musicAudio.hidden = true;
+  musicAudio.removeAttribute('src');
+  try {
+    musicAudio.load();
+  } catch (err) {
+    /* ignore */
+  }
+  musicKind = '';
   syncMusicButton();
 });
+
+// 刷新后恢复上次的网页内音乐来源（不自动播放，点播放器或再点一次「播放」即可）
+(function restoreSavedMusic() {
+  const saved = loadMusicSource();
+  if (!saved) return;
+  if (saved.type === 'netease' && /^\d+$/.test(saved.id || '')) {
+    if (musicLinkInput) musicLinkInput.value = `https://music.163.com/song?id=${saved.id}`;
+  } else if (saved.type === 'direct' && saved.url) {
+    if (musicLinkInput) musicLinkInput.value = saved.url;
+  } else {
+    return;
+  }
+  playRemote(saved, { autoplay: false, persist: false, silent: true });
+})();
 
 /* ------------------------------------------------------------------ */
 /* 全屏烟花                                                            */

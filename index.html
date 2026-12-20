@@ -12,7 +12,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>Merry Christmas · 星光圣诞树</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/style.css?v=14" />
+  <link rel="stylesheet" href="./css/style.css?v=15" />
 </head>
 <body>
   <canvas id="scene" aria-label="3D 粒子圣诞树"></canvas>
@@ -105,10 +105,32 @@
   <div class="music-modal" id="musicModal" hidden>
     <div class="music-panel">
       <h2>♪ 选择音乐</h2>
-      <p class="music-note">网页无法直接读取音乐 App 里的歌曲，用下面两种方式播放你喜欢的音乐：</p>
+      <p class="music-note">想边看网页边听歌，在网页里播放最稳：切回网页或暂停客户端都不受影响。也可以只让音乐 App 在后台播放。</p>
 
       <div class="music-section">
-        <div class="music-label">在音乐 App 里选歌</div>
+        <div class="music-label">在网页里播放 · 网易云歌曲链接 / ID</div>
+        <div class="music-linkrow">
+          <input id="musicLinkInput" type="text" inputmode="url" placeholder="粘贴网易云歌曲分享链接或歌曲 ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+          <button id="musicLinkPlay" type="button">▶ 播放</button>
+        </div>
+        <p class="music-tip">在网易云里点歌曲「分享 → 复制链接」粘贴到这里；非 VIP、无版权限制的歌曲可在网页内直接播放。QQ 音乐没有公开网页音频地址，暂不支持用链接在网页内播放。</p>
+      </div>
+
+      <div class="music-section">
+        <div class="music-label">在网页里播放 · 本机音频文件</div>
+        <button id="musicPick" class="music-pick" type="button">📁 从设备选择音频文件</button>
+        <input id="musicFileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" hidden />
+        <span class="music-track" id="musicTrack">还没选择音频</span>
+        <audio id="musicAudio" controls playsinline loop preload="metadata" hidden></audio>
+        <p class="music-tip">支持 MP3 / M4A / WAV 等格式，默认循环播放；播放和暂停都在页面里，不依赖客户端。本机文件刷新后需重新选择。</p>
+      </div>
+
+      <p class="music-msg" id="musicMsg" hidden></p>
+
+      <div class="music-divider"><span>或者只在音乐 App 里听</span></div>
+
+      <div class="music-section">
+        <div class="music-label">在音乐 App 里选歌（后台播放）</div>
         <div class="music-apps">
           <button id="musicNetEase" class="music-app" type="button">🎵 网易云音乐</button>
           <button id="musicQQ" class="music-app" type="button">🎵 QQ 音乐</button>
@@ -119,17 +141,6 @@
           <a id="musicNetEaseWeb" href="https://music.163.com/" target="_blank" rel="noopener">网易云网页版</a>
           <a id="musicQQWeb" href="https://y.qq.com/" target="_blank" rel="noopener">QQ 音乐网页版</a>
         </div>
-      </div>
-
-      <div class="music-divider"><span>或者</span></div>
-
-      <div class="music-section">
-        <div class="music-label">播放本机音频</div>
-        <button id="musicPick" class="music-pick" type="button">📁 从设备选择音频文件</button>
-        <input id="musicFileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" hidden />
-        <span class="music-track" id="musicTrack">还没选择音频</span>
-        <audio id="musicAudio" controls playsinline loop preload="metadata" hidden></audio>
-        <p class="music-tip">支持 MP3 / M4A / WAV 等格式，默认循环播放，刷新后需重新选择；从音乐 App 下载到「文件」里的歌也可以选。</p>
       </div>
 
       <div class="music-actions">
@@ -158,6 +169,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=14"></script>
+  <script type="module" src="./js/main.js?v=15"></script>
 </body>
 </html>
