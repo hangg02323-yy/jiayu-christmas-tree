@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=12';
-import { Fireworks } from './fireworks.js?v=12';
+import { TreeScene, THEMES } from './tree-scene.js?v=13';
+import { Fireworks } from './fireworks.js?v=13';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -846,7 +846,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=12');
+      const { HandController } = await import('./gestures.js?v=13');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -1003,110 +1003,133 @@ btnTheme.addEventListener('click', () => {
   setStatus(`已切换主题：${THEMES[next].name}`, { lock: 1600 });
 });
 
-const MusicBox = (() => {
-  let ctx = null;
-  let timer = 0;
-  let playing = false;
-  let nextTime = 0;
-  let idx = 0;
-  const N = {
-    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0,
-    A4: 440.0, B4: 493.88, C5: 523.25, D5: 587.33,
+/* ------------------------------------------------------------------ */
+/* 音乐：唤起网易云 / QQ 音乐选歌，或播放本机音频文件                    */
+/* ------------------------------------------------------------------ */
+const musicModal = $('#musicModal');
+const musicAudio = $('#musicAudio');
+const musicTrack = $('#musicTrack');
+const musicFileInput = $('#musicFileInput');
+const musicAppTip = $('#musicAppTip');
+const isIOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(navigator.userAgent);
+const isMobileDevice = isIOS || isAndroid;
+let musicPanelOpen = false;
+let musicUrl = '';
+let musicName = '';
+
+if (musicAppTip) {
+  musicAppTip.textContent = isMobileDevice
+    ? '手机会打开对应 App（没跳转就手动打开）；选好歌后切回本页面，音乐会继续播放。'
+    : '电脑会打开对应网页版，选好歌后切回本页面，音乐会在后台继续播放。';
+}
+
+function syncMusicButton() {
+  const playing = !musicAudio.paused && !musicAudio.ended && !!musicAudio.src;
+  btnMusic.classList.toggle('on', musicPanelOpen || playing);
+}
+
+function openMusicPanel() {
+  musicModal.hidden = false;
+  musicPanelOpen = true;
+  syncMusicButton();
+  setStatus('选择音乐：在音乐 App 里选歌，或播放本机音频文件', { lock: 1800 });
+}
+
+function closeMusicPanel() {
+  musicModal.hidden = true;
+  musicPanelOpen = false;
+  syncMusicButton();
+}
+
+btnMusic.addEventListener('click', openMusicPanel);
+$('#musicClose').addEventListener('click', closeMusicPanel);
+musicModal.addEventListener('click', (e) => {
+  if (e.target === musicModal) closeMusicPanel();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !musicModal.hidden) closeMusicPanel();
+});
+
+function openMusicApp(kind) {
+  const apps = {
+    netease: { name: '网易云音乐', scheme: 'orpheus://', web: 'https://music.163.com/' },
+    qq: { name: 'QQ 音乐', scheme: 'qqmusic://', web: 'https://y.qq.com/' },
   };
-  // Jingle Bells 主旋律（音名, 拍数）
-  const seq = [
-    ['E4', 0.5], ['E4', 0.5], ['E4', 1],
-    ['E4', 0.5], ['E4', 0.5], ['E4', 1],
-    ['E4', 0.5], ['G4', 0.5], ['C4', 0.75], ['D4', 0.25], ['E4', 2],
-    ['F4', 0.5], ['F4', 0.5], ['F4', 0.75], ['F4', 0.25],
-    ['F4', 0.5], ['E4', 0.5], ['E4', 0.5], ['E4', 0.25], ['E4', 0.25],
-    ['E4', 0.5], ['D4', 0.5], ['D4', 0.5], ['E4', 0.5], ['D4', 1], ['G4', 1],
-    ['E4', 0.5], ['E4', 0.5], ['E4', 1],
-    ['E4', 0.5], ['E4', 0.5], ['E4', 1],
-    ['E4', 0.5], ['G4', 0.5], ['C4', 0.75], ['D4', 0.25], ['E4', 2],
-    ['F4', 0.5], ['F4', 0.5], ['F4', 0.75], ['F4', 0.25],
-    ['G4', 0.5], ['G4', 0.5], ['F4', 0.5], ['D4', 0.5], ['C4', 2],
-  ];
-  const BEAT = 0.44;
-
-  function tone(freq, t, dur) {
-    const g = ctx.createGain();
-    g.connect(ctx.destination);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.05, t + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.0006, t + Math.max(0.14, dur * 0.95));
-    const o1 = ctx.createOscillator();
-    o1.type = 'sine';
-    o1.frequency.value = freq;
-    const o2 = ctx.createOscillator();
-    o2.type = 'triangle';
-    o2.frequency.value = freq * 2;
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.2;
-    o2.connect(g2);
-    g2.connect(g);
-    o1.connect(g);
-    const end = t + dur + 0.06;
-    o1.start(t);
-    o2.start(t);
-    o1.stop(end);
-    o2.stop(end);
+  const app = apps[kind];
+  if (!app) return;
+  musicAudio.pause();
+  if (isWeChat) {
+    setStatus('微信内无法直接打开音乐 App · 请点右上角 ··· 选择「在浏览器中打开」', {
+      error: true,
+      lock: 5000,
+    });
+    return;
   }
-
-  function schedule() {
-    if (!ctx || !playing) return;
-    while (nextTime < ctx.currentTime + 0.65) {
-      const [name, beats] = seq[idx % seq.length];
-      const dur = beats * BEAT;
-      if (N[name]) tone(N[name], nextTime, dur);
-      nextTime += dur;
-      idx++;
-    }
-  }
-
-  async function start() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) throw new Error('当前浏览器不支持音频');
-    if (!ctx) ctx = new AC();
-    if (ctx.state === 'suspended') await ctx.resume();
-    playing = true;
-    nextTime = ctx.currentTime + 0.08;
-    idx = 0;
-    clearInterval(timer);
-    timer = setInterval(schedule, 180);
-    schedule();
-  }
-
-  function stop() {
-    playing = false;
-    clearInterval(timer);
-    timer = 0;
-    if (ctx && ctx.state === 'running') ctx.suspend();
-  }
-
-  return {
-    get playing() {
-      return playing;
-    },
-    start,
-    stop,
-  };
-})();
-
-btnMusic.addEventListener('click', async () => {
-  if (MusicBox.playing) {
-    MusicBox.stop();
-    btnMusic.classList.remove('on');
-    btnMusic.textContent = '♪ 音乐';
-  } else {
+  if (isMobileDevice) {
+    // 在用户点击里用临时链接唤起 App；没安装时停留在本页，可手动打开音乐 App
     try {
-      await MusicBox.start();
-      btnMusic.classList.add('on');
-      btnMusic.textContent = '♪ 关闭音乐';
+      const a = document.createElement('a');
+      a.href = app.scheme;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (err) {
-      setStatus('音乐启动失败：' + err.message, { error: true, lock: 2500 });
+      /* ignore */
     }
+    closeMusicPanel();
+    setStatus(`正在打开${app.name}…选好歌后切回本页即可`, { lock: 4500 });
+  } else {
+    closeMusicPanel();
+    window.open(app.web, '_blank', 'noopener');
+    setStatus(`已打开${app.name}网页版 · 选好歌后切回本页`, { lock: 3600 });
   }
+}
+
+$('#musicNetEase').addEventListener('click', () => openMusicApp('netease'));
+$('#musicQQ').addEventListener('click', () => openMusicApp('qq'));
+
+$('#musicPick').addEventListener('click', () => musicFileInput.click());
+
+musicFileInput.addEventListener('change', () => {
+  const file = (musicFileInput.files || [])[0];
+  musicFileInput.value = '';
+  if (!file) return;
+  if (
+    !file.type.startsWith('audio/') &&
+    !/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(file.name)
+  ) {
+    setStatus('请选择音频文件（MP3 / M4A / WAV 等）', { error: true, lock: 3000 });
+    return;
+  }
+  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  musicUrl = URL.createObjectURL(file);
+  musicName = file.name.replace(/\.[^.]+$/, '') || '本机音乐';
+  musicTrack.textContent = musicName;
+  musicTrack.classList.add('has-track');
+  musicAudio.hidden = false;
+  musicAudio.loop = true;
+  musicAudio.src = musicUrl;
+  musicAudio.load();
+  const p = musicAudio.play();
+  if (p && p.catch) {
+    p.catch(() => {
+      setStatus('已选择音频，点播放器上的播放键开始播放', { lock: 2600 });
+    });
+  }
+  setStatus(`已选择本机音乐：${musicName}`, { lock: 2400 });
+});
+
+musicAudio.addEventListener('play', syncMusicButton);
+musicAudio.addEventListener('pause', syncMusicButton);
+musicAudio.addEventListener('ended', syncMusicButton);
+musicAudio.addEventListener('error', () => {
+  if (!musicAudio.src) return;
+  setStatus('这个音频无法在浏览器里播放，请换成 MP3 / M4A 文件', { error: true, lock: 4000 });
+  syncMusicButton();
 });
 
 /* ------------------------------------------------------------------ */

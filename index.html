@@ -12,7 +12,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>Merry Christmas · 星光圣诞树</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/style.css?v=12" />
+  <link rel="stylesheet" href="./css/style.css?v=13" />
 </head>
 <body>
   <canvas id="scene" aria-label="3D 粒子圣诞树"></canvas>
@@ -102,6 +102,37 @@
     </div>
   </div>
 
+  <div class="music-modal" id="musicModal" hidden>
+    <div class="music-panel">
+      <h2>♪ 选择音乐</h2>
+      <p class="music-note">网页无法直接读取音乐 App 里的歌曲，用下面两种方式播放你喜欢的音乐：</p>
+
+      <div class="music-section">
+        <div class="music-label">在音乐 App 里选歌</div>
+        <div class="music-apps">
+          <button id="musicNetEase" class="music-app" type="button">🎵 网易云音乐</button>
+          <button id="musicQQ" class="music-app" type="button">🎵 QQ 音乐</button>
+        </div>
+        <p class="music-tip" id="musicAppTip">手机会打开对应 App（没跳转就手动打开）；选好歌后切回本页面，音乐会继续播放。</p>
+      </div>
+
+      <div class="music-divider"><span>或者</span></div>
+
+      <div class="music-section">
+        <div class="music-label">播放本机音频</div>
+        <button id="musicPick" class="music-pick" type="button">📁 从设备选择音频文件</button>
+        <input id="musicFileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" hidden />
+        <span class="music-track" id="musicTrack">还没选择音频</span>
+        <audio id="musicAudio" controls playsinline loop preload="metadata" hidden></audio>
+        <p class="music-tip">支持 MP3 / M4A / WAV 等格式，默认循环播放，刷新后需重新选择；从音乐 App 下载到「文件」里的歌也可以选。</p>
+      </div>
+
+      <div class="music-actions">
+        <button id="musicClose" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <button id="videoPlayBtn" class="video-play-btn" type="button" hidden>▶ 播放视频</button>
 
   <div class="video-modal" id="videoModal" hidden>
@@ -122,6 +153,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=12"></script>
+  <script type="module" src="./js/main.js?v=13"></script>
 </body>
 </html>
