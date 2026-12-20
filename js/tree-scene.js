@@ -1,5 +1,5 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
-import * as THREE from '../vendor/three.module.min.js?v=11';
+import * as THREE from '../vendor/three.module.min.js?v=12';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
 export const THEMES = {
@@ -836,8 +836,8 @@ export class TreeScene {
     this.rotationTarget += delta;
   }
 
-  // 导出当前画面（带背景与标题）
-  exportPNG(title = 'Merry Christmas') {
+  // 导出当前画面（带背景、标题与祝福语）
+  exportPNG(title = 'Merry Christmas', subtitle = '') {
     this.renderer.render(this.scene, this.camera);
     const src = this.renderer.domElement;
     const out = document.createElement('canvas');
@@ -867,6 +867,20 @@ export class TreeScene {
     g.fillText('Christmas', W * 0.055, H * 0.28 + 76 * scale);
 
     g.shadowBlur = 0;
+    if (subtitle) {
+      const maxW = W * 0.84;
+      let fontSize = Math.round(26 * scale);
+      g.font = `500 ${fontSize}px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif`;
+      while (g.measureText(subtitle).width > maxW && fontSize > 12) {
+        fontSize -= 2;
+        g.font = `500 ${fontSize}px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif`;
+      }
+      g.fillStyle = '#ffe7bd';
+      g.shadowColor = 'rgba(255, 205, 140, 0.45)';
+      g.shadowBlur = 16 * scale;
+      g.fillText(subtitle, W * 0.055, H * 0.28 + 76 * scale + Math.round(46 * scale));
+      g.shadowBlur = 0;
+    }
     return out.toDataURL('image/png');
   }
 }

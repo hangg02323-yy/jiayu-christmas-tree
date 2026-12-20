@@ -167,6 +167,78 @@ body.theme-ice {
   color: #ffe9c4;
 }
 
+/* ---------- Merry Christmas 下方的祝福语 ---------- */
+.brand .wish {
+  display: block;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  max-width: min(78vw, 460px);
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  font-size: clamp(15px, 1.7vw, 20px);
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  word-break: break-word;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  min-height: 1.7em;
+}
+
+.brand .wish.placeholder {
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-size: clamp(11px, 1.25vw, 13px);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: rgba(255, 233, 196, 0.46);
+  border-bottom: 1px dashed rgba(255, 233, 196, 0.28);
+  padding-bottom: 4px;
+  width: fit-content;
+  max-width: 78vw;
+}
+
+.brand .wish.has-text {
+  animation: wishGlow 4.8s ease-in-out infinite alternate;
+}
+
+.brand .wish .ch {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(10px);
+  filter: blur(6px);
+  animation: wishIn 0.72s cubic-bezier(0.22, 0.7, 0.25, 1) forwards;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes wishIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes wishGlow {
+  from {
+    text-shadow: 0 2px 16px rgba(255, 205, 140, 0.22);
+  }
+  to {
+    text-shadow: 0 2px 26px rgba(255, 210, 150, 0.6), 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+}
+
+body.ui-hidden .brand .wish {
+  pointer-events: none;
+}
+
+body.ui-hidden .brand .wish.placeholder {
+  visibility: hidden;
+}
+
 /* ---------- 右侧玩法面板 ---------- */
 .guide {
   position: fixed;
@@ -569,6 +641,107 @@ body.ui-hidden .wechat-tip {
   touch-action: manipulation;
 }
 
+/* ---------- 祝福语输入弹窗 ---------- */
+.wish-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  background: rgba(3, 4, 12, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(18px + var(--safe-t)) 18px calc(18px + var(--safe-b));
+}
+
+.wish-modal[hidden] {
+  display: none;
+}
+
+.wish-panel {
+  width: min(92vw, 440px);
+  padding: 20px 20px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: rgba(14, 16, 38, 0.92);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wish-panel h2 {
+  margin: 0 0 2px;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+.wish-panel input {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff9ef;
+  font: 500 16px/1.4 "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  letter-spacing: 0.08em;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.wish-panel input::placeholder {
+  color: rgba(255, 245, 230, 0.32);
+}
+
+.wish-panel input:focus {
+  border-color: rgba(255, 205, 120, 0.65);
+  box-shadow: 0 0 0 3px rgba(255, 205, 120, 0.14);
+}
+
+.wish-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: rgba(230, 224, 245, 0.52);
+}
+
+.wish-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.wish-actions button {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  padding: 9px 16px;
+  font: 500 13px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wish-actions button.primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, #ffe6b0, #ffbd5a);
+  color: #2b1b06;
+  font-weight: 700;
+}
+
+.wish-actions #wishClear {
+  margin-right: auto;
+  color: rgba(240, 235, 255, 0.72);
+}
+
 body.ui-hidden .video-play-btn {
   display: none;
 }
@@ -789,5 +962,14 @@ body.ui-hidden .video-play-btn {
 @media (prefers-reduced-motion: reduce) {
   .status .pulse {
     animation: none;
+  }
+  .brand .wish.has-text {
+    animation: none;
+  }
+  .brand .wish .ch {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
   }
 }

@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=11';
-import { Fireworks } from './fireworks.js?v=11';
+import { TreeScene, THEMES } from './tree-scene.js?v=12';
+import { Fireworks } from './fireworks.js?v=12';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -32,6 +32,11 @@ const cameraTag = $('#cameraTag');
 const videoPlayBtn = $('#videoPlayBtn');
 const videoModal = $('#videoModal');
 const videoPlayer = $('#videoPlayer');
+const wishLine = $('#wishLine');
+const wishText = $('#wishText');
+const wishModal = $('#wishModal');
+const wishInput = $('#wishInput');
+const wishCount = $('#wishCount');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
@@ -68,6 +73,112 @@ function setStatus(text, { error = false, lock = 0 } = {}) {
   statusEl.classList.toggle('error', !!error);
   if (lock) statusLockUntil = performance.now() + lock;
 }
+
+/* ------------------------------------------------------------------ */
+/* Merry Christmas 下方的祝福语                                        */
+/* ------------------------------------------------------------------ */
+const WISH_KEY = 'ct3d.wish.v1';
+let wishValue = '';
+
+function loadWish() {
+  try {
+    return (localStorage.getItem(WISH_KEY) || '').slice(0, 30);
+  } catch (err) {
+    return '';
+  }
+}
+
+function saveWish(text) {
+  try {
+    if (text) localStorage.setItem(WISH_KEY, text);
+    else localStorage.removeItem(WISH_KEY);
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+function renderWish(text, animate = true) {
+  wishValue = (text || '').trim();
+  const hasText = !!wishValue;
+  wishLine.classList.toggle('placeholder', !hasText);
+  wishLine.classList.toggle('has-text', hasText);
+  wishLine.setAttribute('aria-label', hasText ? '编辑祝福语：' + wishValue : '添加祝福语');
+  wishText.innerHTML = '';
+  if (!hasText) {
+    wishText.textContent = '＋ 点击添加祝福语';
+    return;
+  }
+  if (!animate) {
+    wishText.textContent = wishValue;
+    return;
+  }
+  // 逐字淡入上浮
+  Array.from(wishValue).forEach((ch, i) => {
+    const span = document.createElement('span');
+    span.className = 'ch';
+    span.textContent = ch === ' ' ? '\u00a0' : ch;
+    span.style.setProperty('--d', `${i * 55}ms`);
+    wishText.appendChild(span);
+  });
+  // 重新触发整体呼吸微光
+  wishLine.style.animation = 'none';
+  void wishLine.offsetWidth;
+  wishLine.style.animation = '';
+}
+
+function updateWishCount() {
+  wishCount.textContent = String(Array.from(wishInput.value).length);
+}
+
+function openWishEditor() {
+  wishInput.value = wishValue;
+  updateWishCount();
+  wishModal.hidden = false;
+  setTimeout(() => {
+    try {
+      wishInput.focus({ preventScroll: true });
+    } catch (err) {
+      wishInput.focus();
+    }
+  }, 60);
+}
+
+function closeWishEditor() {
+  wishModal.hidden = true;
+}
+
+function commitWish(raw) {
+  const val = Array.from((raw || '').trim()).slice(0, 30).join('');
+  saveWish(val);
+  renderWish(val, true);
+  closeWishEditor();
+  setStatus(val ? '祝福语已更新' : '祝福语已清空', { lock: 1600 });
+}
+
+wishLine.addEventListener('click', openWishEditor);
+wishInput.addEventListener('input', updateWishCount);
+wishInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    commitWish(wishInput.value);
+  } else if (e.key === 'Escape') {
+    closeWishEditor();
+  }
+});
+$('#wishSave').addEventListener('click', () => commitWish(wishInput.value));
+$('#wishCancel').addEventListener('click', closeWishEditor);
+$('#wishClear').addEventListener('click', () => {
+  wishInput.value = '';
+  updateWishCount();
+  try {
+    wishInput.focus();
+  } catch (err) {
+    /* ignore */
+  }
+});
+wishModal.addEventListener('click', (e) => {
+  if (e.target === wishModal) closeWishEditor();
+});
 
 /* ------------------------------------------------------------------ */
 /* 默认占位照片（可被上传的照片替换）                                   */
@@ -735,7 +846,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=11');
+      const { HandController } = await import('./gestures.js?v=12');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -1018,7 +1129,7 @@ btnFireworks.addEventListener('click', () => {
 btnSave.addEventListener('click', () => {
   try {
     setStatus('正在生成画面…', { lock: 1200 });
-    const url = scene.exportPNG('Merry Christmas');
+    const url = scene.exportPNG('Merry Christmas', wishValue);
     shotImage.src = url;
     shotDownload.href = url;
     shotModal.hidden = false;
@@ -1068,6 +1179,7 @@ if (new URLSearchParams(location.search).has('debug')) window.__ctScene = scene;
 if (new URLSearchParams(location.search).has('debug')) window.__ctFireworks = fireworks;
 
 applyTheme(loadTheme(), { save: false });
+renderWish(loadWish(), false);
 if (isWeChat) {
   $('#wechatTip').hidden = false;
   document.body.classList.add('has-wechat-tip');
