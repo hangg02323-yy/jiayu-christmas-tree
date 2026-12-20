@@ -1,5 +1,5 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
-import * as THREE from '../vendor/three.module.min.js?v=10';
+import * as THREE from '../vendor/three.module.min.js?v=11';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
 export const THEMES = {
@@ -113,7 +113,7 @@ function makeStarTexture() {
 }
 
 // 生成拍立得相框纹理（白边 + 下方小字）
-function makePolaroidTexture(dataURL, caption) {
+function makePolaroidTexture(dataURL, caption, isVideo = false) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -155,6 +155,26 @@ function makePolaroidTexture(dataURL, caption) {
       g.strokeStyle = 'rgba(60,40,30,0.18)';
       g.lineWidth = 2;
       g.strokeRect(pad, pad, iw, ih);
+
+      // 视频封面：中间画一个播放标记
+      if (isVideo) {
+        const cx = W / 2;
+        const cy = pad + ih / 2;
+        g.fillStyle = 'rgba(8, 10, 24, 0.52)';
+        g.beginPath();
+        g.arc(cx, cy, 38, 0, TAU);
+        g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.85)';
+        g.lineWidth = 2.5;
+        g.stroke();
+        g.fillStyle = '#fffdf8';
+        g.beginPath();
+        g.moveTo(cx - 10, cy - 16);
+        g.lineTo(cx + 18, cy);
+        g.lineTo(cx - 10, cy + 16);
+        g.closePath();
+        g.fill();
+      }
 
       // 底部题字
       g.fillStyle = '#8a7768';
@@ -578,14 +598,20 @@ export class TreeScene {
   }
 
   // ---------- 照片 ----------
-  async loadPhotos(urls, captions = []) {
+  async loadPhotos(rawItems) {
     const token = ++this.photoToken;
+    const list = Array.isArray(rawItems) ? rawItems : [];
     const results = await Promise.all(
-      urls.map((u, i) =>
-        makePolaroidTexture(u, captions[i] || 'Winter lights')
-          .then((tex) => ({ tex, url: u }))
+      list.map((raw) => {
+        const item = typeof raw === 'string' ? { src: raw } : raw || {};
+        return makePolaroidTexture(
+          item.src,
+          item.caption || 'Winter lights',
+          !!item.video
+        )
+          .then((tex) => ({ tex, item }))
           .catch(() => null)
-      )
+      })
     );
     if (token !== this.photoToken) return;
 
@@ -601,7 +627,7 @@ export class TreeScene {
     const items = results.filter(Boolean);
     const n = items.length;
 
-    items.forEach(({ tex, url }, i) => {
+    items.forEach(({ tex, item }, i) => {
       const mat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
@@ -632,7 +658,9 @@ export class TreeScene {
         tilt,
         bobPhase: rand(0, TAU),
         sideOffset: rand(-0.12, 0.12),
-        url,
+        url: item.src,
+        isVideo: !!item.video,
+        videoSrc: item.video ? item.videoSrc || item.src : '',
       };
       this.photos.push(photo);
       this.scene.add(sprite);

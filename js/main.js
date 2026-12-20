@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=10';
-import { Fireworks } from './fireworks.js?v=10';
+import { TreeScene, THEMES } from './tree-scene.js?v=11';
+import { Fireworks } from './fireworks.js?v=11';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -29,6 +29,9 @@ const shotImage = $('#shotImage');
 const shotDownload = $('#shotDownload');
 const hintToast = $('#hintToast');
 const cameraTag = $('#cameraTag');
+const videoPlayBtn = $('#videoPlayBtn');
+const videoModal = $('#videoModal');
+const videoPlayer = $('#videoPlayer');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
@@ -293,7 +296,9 @@ const CAPTIONS = [
   'The best gift',
 ];
 
-let photoUrls = [];
+// 媒体项：{ type: 'image', src: dataURL } 或 { type: 'video', src: blobURL, cover: dataURL }
+// 只有图片会存进 localStorage，视频只保留在本次会话内存里
+let mediaItems = [];
 let usingDefaultPhotos = true;
 
 const loadImage = (src) =>
@@ -303,10 +308,6 @@ const loadImage = (src) =>
     img.onerror = reject;
     img.src = src;
   });
-
-function captionsFor(urls) {
-  return urls.map((_, i) => CAPTIONS[i % CAPTIONS.length]);
-}
 
 function loadSavedPhotos() {
   try {
@@ -318,26 +319,56 @@ function loadSavedPhotos() {
   return null;
 }
 
-function savePhotos(urls) {
+function makeDefaultItems() {
+  return Array.from({ length: 6 }, (_, i) => ({ type: 'image', src: makePlaceholder(i) }));
+}
+
+function revokeVideoUrls(items) {
+  for (const it of items || []) {
+    if (it && it.type === 'video' && it.src && it.src.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(it.src);
+      } catch (err) {
+        /* ignore */
+      }
+    }
+  }
+}
+
+function savePhotos() {
   if (usingDefaultPhotos) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(urls));
+    const images = mediaItems.filter((it) => it.type === 'image').map((it) => it.src);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(images));
   } catch (err) {
     // 隐私模式或超出配额时忽略：照片仍保留在内存里
   }
 }
 
 async function refreshPhotos() {
-  await scene.loadPhotos(photoUrls, captionsFor(photoUrls));
+  await scene.loadPhotos(
+    mediaItems.map((it, i) => ({
+      src: it.type === 'video' ? it.cover : it.src,
+      video: it.type === 'video',
+      videoSrc: it.type === 'video' ? it.src : '',
+      caption:
+        it.caption ||
+        (it.type === 'video' ? 'Video memory' : CAPTIONS[i % CAPTIONS.length]),
+    }))
+  );
 }
 
 async function initPhotos() {
   const saved = loadSavedPhotos();
   if (saved && saved.length) {
-    photoUrls = saved;
+    mediaItems = saved.map((src, i) => ({
+      type: 'image',
+      src,
+      caption: CAPTIONS[i % CAPTIONS.length],
+    }));
     usingDefaultPhotos = false;
   } else {
-    photoUrls = Array.from({ length: 6 }, (_, i) => makePlaceholder(i));
+    mediaItems = makeDefaultItems();
     usingDefaultPhotos = true;
   }
   await refreshPhotos();
@@ -365,34 +396,204 @@ async function fileToPhotoDataURL(file) {
   return c.toDataURL('image/jpeg', 0.78);
 }
 
+// 视频：不动文件本身，只生成一个封面（给拍立得贴图用），返回 blobURL 供点击播放
+async function fileToVideoItem(file) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.preload = 'auto';
+  video.muted = true;
+  video.playsInline = true;
+  video.src = url;
+  try {
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const ok = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+      const fail = () => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('视频读取失败'));
+        }
+      };
+      video.addEventListener('loadedmetadata', ok, { once: true });
+      video.addEventListener('loadeddata', ok, { once: true });
+      video.addEventListener('canplay', ok, { once: true });
+      video.addEventListener('error', fail, { once: true });
+      setTimeout(() => {
+        if (!settled && video.readyState >= 1) {
+          settled = true;
+          resolve();
+        } else {
+          fail();
+        }
+      }, 8000);
+      video.load();
+    });
+
+    // 跳到靠前的位置再截帧，尽量避开开头的黑帧
+    const duration = video.duration && isFinite(video.duration) ? video.duration : 1;
+    const target = Math.min(0.15, duration * 0.05);
+    if (target > 0.005) {
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (!done) {
+            done = true;
+            resolve();
+          }
+        };
+        video.addEventListener('seeked', finish, { once: true });
+        try {
+          video.currentTime = target;
+        } catch (err) {
+          finish();
+        }
+        setTimeout(finish, 1200);
+      });
+    }
+
+    // 部分移动端浏览器首帧就绪较慢，最多再等 2 秒
+    if (video.readyState < 2) {
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (!done) {
+            done = true;
+            resolve();
+          }
+        };
+        video.addEventListener('loadeddata', finish, { once: true });
+        video.addEventListener('seeked', finish, { once: true });
+        setTimeout(finish, 2000);
+      });
+    }
+
+    const vw = video.videoWidth || 640;
+    const vh = video.videoHeight || 360;
+    const maxSide = 480;
+    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(vw * scale));
+    c.height = Math.max(1, Math.round(vh * scale));
+    let drew = false;
+    if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+      try {
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        drew = true;
+      } catch (err) {
+        /* 截帧失败时用占位封面 */
+      }
+    }
+    if (!drew) {
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, c.width, c.height);
+      grad.addColorStop(0, '#1b2248');
+      grad.addColorStop(1, '#0a0d1c');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    const cover = c.toDataURL('image/jpeg', 0.82);
+    return { type: 'video', src: url, cover, caption: 'Video memory' };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  } finally {
+    video.removeAttribute('src');
+    try {
+      video.load();
+    } catch (err) {
+      /* ignore */
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 视频播放弹窗                                                        */
+/* ------------------------------------------------------------------ */
+function openVideoModal(src) {
+  if (!src) return;
+  videoPlayer.src = src;
+  videoPlayer.currentTime = 0;
+  videoPlayer.muted = false;
+  videoModal.hidden = false;
+  const p = videoPlayer.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+function closeVideoModal() {
+  try {
+    videoPlayer.pause();
+  } catch (err) {
+    /* ignore */
+  }
+  videoPlayer.removeAttribute('src');
+  try {
+    videoPlayer.load();
+  } catch (err) {
+    /* ignore */
+  }
+  videoModal.hidden = true;
+}
+
+videoPlayBtn.addEventListener('click', () => {
+  if (scene.selected && scene.selected.isVideo) openVideoModal(scene.selected.videoSrc);
+});
+$('#videoClose').addEventListener('click', closeVideoModal);
+videoModal.addEventListener('click', (e) => {
+  if (e.target === videoModal) closeVideoModal();
+});
+
 btnUpload.addEventListener('click', () => fileInput.click());
 
 fileInput.addEventListener('change', async () => {
-  const files = Array.from(fileInput.files || []).filter((f) => f.type.startsWith('image/'));
+  const files = Array.from(fileInput.files || []).filter(
+    (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
+  );
   fileInput.value = '';
   if (!files.length) return;
-  setStatus('正在处理照片…', { lock: 2500 });
-  const urls = [];
+  setStatus('正在处理照片/视频…', { lock: 4000 });
+  const newItems = [];
   for (const file of files.slice(0, MAX_PHOTOS)) {
     try {
-      urls.push(await fileToPhotoDataURL(file));
+      if (file.type.startsWith('video/')) {
+        newItems.push(await fileToVideoItem(file));
+      } else {
+        const src = await fileToPhotoDataURL(file);
+        newItems.push({ type: 'image', src });
+      }
     } catch (err) {
-      console.warn('skip photo', err);
+      console.warn('skip media', err);
     }
   }
-  if (!urls.length) {
-    setStatus('没有读取到有效的照片', { error: true, lock: 3000 });
+  if (!newItems.length) {
+    setStatus('没有读取到有效的照片或视频', { error: true, lock: 3000 });
     return;
   }
+  const vidCount = newItems.filter((it) => it.type === 'video').length;
+  const imgCount = newItems.length - vidCount;
   if (usingDefaultPhotos) {
-    photoUrls = urls;
+    revokeVideoUrls(mediaItems);
+    mediaItems = newItems;
     usingDefaultPhotos = false;
   } else {
-    photoUrls = [...photoUrls, ...urls].slice(-MAX_PHOTOS);
+    const combined = [...mediaItems, ...newItems];
+    const dropped = combined.length > MAX_PHOTOS ? combined.slice(0, combined.length - MAX_PHOTOS) : [];
+    revokeVideoUrls(dropped);
+    mediaItems = combined.slice(-MAX_PHOTOS);
   }
-  savePhotos(photoUrls);
+  savePhotos();
   await refreshPhotos();
-  setStatus(`已挂上 ${urls.length} 张照片 · 点击或捏合放大`, { lock: 3000 });
+  const parts = [];
+  if (imgCount) parts.push(`${imgCount} 张照片`);
+  if (vidCount) parts.push(`${vidCount} 个视频`);
+  setStatus(
+    `已挂上 ${parts.join('、')} · 点一下放大，视频可播放${vidCount ? '（视频刷新后不保留）' : ''}`,
+    { lock: 3600 }
+  );
 });
 
 btnResetPhotos.addEventListener('click', async () => {
@@ -401,8 +602,9 @@ btnResetPhotos.addEventListener('click', async () => {
   } catch (err) {
     /* ignore */
   }
+  revokeVideoUrls(mediaItems);
   usingDefaultPhotos = true;
-  photoUrls = Array.from({ length: 6 }, (_, i) => makePlaceholder(i));
+  mediaItems = makeDefaultItems();
   await refreshPhotos();
   setStatus('已恢复默认照片', { lock: 2500 });
 });
@@ -479,8 +681,13 @@ function endDrag(e) {
     const idx = scene.pickAt(e.clientX, e.clientY, lowPower ? 58 : 66);
     if (idx >= 0) {
       const cur = scene.photos.indexOf(scene.selected);
-      if (cur === idx) scene.clearSelection();
-      else scene.selectIndex(idx);
+      if (cur === idx) {
+        const p = scene.photos[idx];
+        if (p && p.isVideo) openVideoModal(p.videoSrc);
+        else scene.clearSelection();
+      } else {
+        scene.selectIndex(idx);
+      }
     } else if (scene.selected) {
       scene.clearSelection();
     }
@@ -528,7 +735,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=10');
+      const { HandController } = await import('./gestures.js?v=11');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -842,6 +1049,16 @@ function frame(now) {
 
   scene.update(dt);
   updateMorphUI();
+  updateVideoButton();
+}
+
+let videoBtnVisible = false;
+
+function updateVideoButton() {
+  const show = !!(scene.selected && scene.selected.isVideo && !uiHidden && videoModal.hidden);
+  if (show === videoBtnVisible) return;
+  videoBtnVisible = show;
+  videoPlayBtn.hidden = !show;
 }
 
 /* ------------------------------------------------------------------ */

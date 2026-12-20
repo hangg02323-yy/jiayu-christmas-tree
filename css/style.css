@@ -497,6 +497,82 @@ body.ui-hidden .wechat-tip {
   opacity: 1;
 }
 
+/* ---------- 视频播放按钮 / 弹窗 ---------- */
+.video-play-btn {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 26px;
+  background: linear-gradient(180deg, #ffe6b0, #ffbd5a);
+  color: #2b1b06;
+  font: 700 15px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: 0.04em;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 26px rgba(255, 190, 92, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.video-play-btn[hidden] {
+  display: none;
+}
+
+.video-play-btn:active {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+
+.video-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  background: rgba(3, 4, 12, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(18px + var(--safe-t)) 18px calc(18px + var(--safe-b));
+}
+
+.video-modal[hidden] {
+  display: none;
+}
+
+.video-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.video-panel video {
+  max-width: min(88vw, 960px);
+  max-height: 74vh;
+  border-radius: 14px;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.video-panel button {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  padding: 9px 22px;
+  font: 500 13px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.ui-hidden .video-play-btn {
+  display: none;
+}
+
 /* ---------- 保存画面弹层 ---------- */
 .shot-modal {
   position: fixed;
