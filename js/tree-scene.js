@@ -736,20 +736,6 @@ export class TreeScene {
   async loadPhotos(rawItems) {
     const token = ++this.photoToken;
     const list = Array.isArray(rawItems) ? rawItems : [];
-    const results = await Promise.all(
-      list.map((raw) => {
-        const item = typeof raw === 'string' ? { src: raw } : raw || {};
-        return makePolaroidTexture(
-          item.src,
-          item.caption || 'Winter lights',
-          !!item.video
-        )
-          .then((tex) => ({ tex, item }))
-          .catch(() => null)
-      })
-    );
-    if (token !== this.photoToken) return;
-
     for (const p of this.photos) {
       this.scene.remove(p.sprite);
       p.sprite.material.map.dispose();
@@ -759,10 +745,19 @@ export class TreeScene {
     this.selected = null;
     this.pickCursor = 0;
 
-    const items = results.filter(Boolean);
-    const n = items.length;
-
-    items.forEach(({ tex, item }, i) => {
+    const n = list.length;
+    await Promise.all(list.map(async (raw, i) => {
+      const item = typeof raw === 'string' ? { src: raw } : raw || {};
+      let tex;
+      try {
+        tex = await makePolaroidTexture(item.src, item.caption || 'Winter lights', !!item.video);
+      } catch {
+        return;
+      }
+      if (token !== this.photoToken) {
+        tex.dispose();
+        return;
+      }
       const mat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
@@ -797,9 +792,11 @@ export class TreeScene {
         isVideo: !!item.video,
         videoSrc: item.video ? item.videoSrc || item.src : '',
       };
+      photo.albumIndex = i;
       this.photos.push(photo);
+      this.photos.sort((a, b) => a.albumIndex - b.albumIndex);
       this.scene.add(sprite);
-    });
+    }));
   }
 
   selectIndex(index) {
