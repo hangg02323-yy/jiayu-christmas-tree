@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=15';
+import { TreeScene, THEMES } from './tree-scene.js?v=18';
 import { Fireworks } from './fireworks.js?v=15';
 
 const $ = (sel) => document.querySelector(sel);
@@ -431,7 +431,7 @@ function loadSavedPhotos() {
 }
 
 function makeDefaultItems() {
-  return Array.from({ length: 6 }, (_, i) => ({ type: 'image', src: makePlaceholder(i) }));
+  return Array.from({ length: 8 }, (_, i) => ({ type: 'image', src: `./assets/jiayu/${i + 1}.jpg` }));
 }
 
 function revokeVideoUrls(items) {
@@ -727,7 +727,7 @@ let activeMorph = -1;
 let activeWall = null;
 
 function updateMorphUI() {
-  const target = scene.targetProgress;
+  const target = scene.wallMode ? -1 : scene.targetProgress;
   if (target !== activeMorph) {
     activeMorph = target;
     guideGather.classList.toggle('active', target === 0);
@@ -736,9 +736,9 @@ function updateMorphUI() {
   if (scene.wallMode !== activeWall) {
     activeWall = scene.wallMode;
     guideWall.classList.toggle('active', activeWall);
-    guideWall.disabled = activeWall; // 打开后按钮失效，只能再比一次 ✌️ 收起
+    guideWall.setAttribute('aria-pressed', String(activeWall));
     if (guideWallHint) {
-      guideWallHint.textContent = activeWall ? '再比一次 ✌️ 收起' : '手指比 V · 或点击这里';
+      guideWallHint.textContent = activeWall ? '再点一下或比 V 收起' : '手指比 V · 或点击这里';
     }
   }
 }
@@ -750,9 +750,8 @@ for (const btn of [guideGather, guideScatter]) {
 }
 
 guideWall.addEventListener('click', () => {
-  if (scene.wallMode) return; // 打开后按钮无效，只能再比一次 ✌️ 收起
-  scene.setPhotoWall(true);
-  setStatus('✌️ 照片墙已打开 · 再比一次 ✌️ 收起', { lock: 1800 });
+  scene.setPhotoWall(!scene.wallMode);
+  setStatus(scene.wallMode ? '照片墙已展开 · 点照片放大' : '照片墙已收起', { lock: 1600 });
 });
 
 /* ------------------------------------------------------------------ */
@@ -924,9 +923,9 @@ function applyGesture(now, dt) {
     );
   }
 
-  if (state === 'fist') {
+  if (state === 'fist' && state !== prevGesture) {
     scene.setMorph(0);
-  } else if (state === 'open') {
+  } else if (state === 'open' && state !== prevGesture) {
     scene.setMorph(1);
   }
   prevGesture = state;
@@ -941,7 +940,7 @@ function applyGesture(now, dt) {
     if (!hand.present) {
       setStatus('把手放进取景框里，手心对着摄像头');
     } else if (state === 'pinch') {
-      setStatus('🤏 已拿起照片 · 松开手指放回树上');
+      setStatus(scene.selected ? '🤏 已拿起照片 · 松开放回' : '握拳聚树或比 V 打开照片墙，再捏合查看');
     } else if (state === 'fist') {
       setStatus('✊ 握拳 · 聚成一棵树');
     } else if (state === 'open') {

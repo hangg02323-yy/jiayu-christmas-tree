@@ -198,6 +198,139 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
   });
 }
 
+function paintChristmasVillage(ctx, theme, w) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  const snow = '#' + theme.snow.toString(16).padStart(6, '0');
+  const bulbs = ['#ffe2a6', '#db7270', '#8fd1ac', '#ffdfab'];
+
+  // Two short swags frame the sky and leave the crown of the tree clear.
+  for (const right of [false, true]) {
+    ctx.save();
+    if (right) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    const strandY = x => 56 - x * 0.17 + 42 * Math.sin(Math.PI * x / 360);
+    ctx.strokeStyle = '#4d584d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, strandY(0));
+    for (let x = 2; x <= 360; x += 2) ctx.lineTo(x, strandY(x));
+    ctx.stroke();
+    for (let i = 0; i < 11; i++) {
+      const x = 12 + i * 32;
+      const y = strandY(x);
+      ctx.fillStyle = '#486057';
+      ctx.fillRect(x - 1.5, y, 3, 6);
+      ctx.fillStyle = ctx.shadowColor = bulbs[i % bulbs.length];
+      ctx.shadowBlur = 11;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 9, 2.8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  // Small timber houses on the outer slopes, with snowy eaves and lit windows.
+  for (const [x, y, size] of [[108, 829, 0.73], [193, 847, 1.04],
+                               [1052, 816, 0.70], [1138, 833, 0.92]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    const pool = ctx.createRadialGradient(0, 4, 1, 0, 4, 58);
+    pool.addColorStop(0, '#ffd49940');
+    pool.addColorStop(1, '#ffd49900');
+    ctx.save();
+    ctx.scale(1, 0.22);
+    ctx.fillStyle = pool;
+    ctx.fillRect(-60, -60, 120, 120);
+    ctx.restore();
+    ctx.fillStyle = '#583d43';
+    ctx.fillRect(-30, -29, 60, 29);
+    ctx.fillRect(14, -55, 7, 20);
+    ctx.fillStyle = '#342e40';
+    ctx.beginPath();
+    ctx.moveTo(-36, -29);
+    ctx.lineTo(-3, -56);
+    ctx.lineTo(36, -29);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-36, -29);
+    ctx.lineTo(-3, -56);
+    ctx.lineTo(36, -29);
+    ctx.strokeStyle = snow;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    for (const windowX of [-20, 9]) {
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = ctx.shadowColor = '#ffc77c';
+      ctx.fillRect(windowX, -21, 10, 12);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#745043';
+      ctx.fillRect(windowX + 4, -21, 1.5, 12);
+      ctx.fillRect(windowX, -16, 10, 1.5);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+
+function makeWinterSky(theme) {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = 1280;
+  const h = canvas.height = 960;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, theme.bg[2]);
+  sky.addColorStop(0.52, theme.bg[0]);
+  sky.addColorStop(1, theme.bg[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Translucent curtains of light, brightest along their lower edge.
+  for (let x = 0; x < w; x += 2) {
+    const t = x / w;
+    const y = h * (0.36 + 0.12 * Math.sin(5.7 * t) + 0.045 * Math.sin(14 * t));
+    const light = ctx.createLinearGradient(0, y - 205, 0, y + 24);
+    light.addColorStop(0, 'transparent');
+    light.addColorStop(0.82, '#' + theme.glow.toString(16).padStart(6, '0'));
+    light.addColorStop(0.90, theme.css.gold);
+    light.addColorStop(1, 'transparent');
+    ctx.globalAlpha = 0.13 + 0.07 * Math.sin(37 * t) + 0.025 * Math.sin(147 * t);
+    ctx.fillStyle = light;
+    ctx.fillRect(x, y - 205, 2, 229);
+  }
+  ctx.globalAlpha = 1;
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer ? theme.bg[2] : theme.bg[1];
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 2) {
+      const ridge = h * (0.76 + 0.08 * layer) + 22 * Math.sin(x / 128 + layer)
+        + 9 * Math.sin(x / 43) + 5 * Math.sin(x / 23);
+      ctx.lineTo(x, ridge);
+      if (layer && x % 8 === 0) {
+        const height = 8 + 12 * (1 + Math.sin(x * 2.3));
+        ctx.lineTo(x - 5, ridge + 2);
+        ctx.lineTo(x, ridge - height);
+        ctx.lineTo(x + 5, ridge + 2);
+        ctx.lineTo(x, ridge);
+      }
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  paintChristmasVillage(ctx, theme, w);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export class TreeScene {
   constructor(canvas, { lowPower = false } = {}) {
     this.canvas = canvas;
@@ -564,6 +697,8 @@ export class TreeScene {
     }
     colors.needsUpdate = true;
 
+    this.scene.background?.dispose();
+    this.scene.background = makeWinterSky(theme);
     this.glow.material.color.setHex(theme.glow);
     this.star.material.color.setHex(theme.star);
     this.snow.material.color.setHex(theme.snow);
@@ -668,7 +803,7 @@ export class TreeScene {
   }
 
   selectIndex(index) {
-    if (index < 0 || index >= this.photos.length) return;
+    if (!this.photosShown || index < 0 || index >= this.photos.length) return;
     this.selected = this.photos[index];
   }
 
@@ -677,7 +812,12 @@ export class TreeScene {
   }
 
   // 捏合手势：依次拿起下一张照片
+  get photosShown() {
+    return this.wallMode || this.targetProgress === 0;
+  }
+
   pickNext() {
+    if (!this.photosShown) return;
     if (!this.photos.length) return;
     const i = this.pickCursor % this.photos.length;
     this.pickCursor = (i + 1) % this.photos.length;
@@ -686,7 +826,7 @@ export class TreeScene {
 
   // 触摸/鼠标：找一个屏幕距离最近的相框
   pickAt(clientX, clientY, radiusPx = 64) {
-    if (!this.photos.length) return -1;
+    if (!this.photosShown || !this.photos.length) return -1;
     const rect = this.canvas.getBoundingClientRect();
     let best = -1;
     let bestD = radiusPx;
@@ -724,7 +864,7 @@ export class TreeScene {
       const pulse = 1.75 * (1 + 0.09 * Math.sin(this.time * 2.4));
       this.star.scale.set(pulse, pulse, 1);
       const starOpacity = 0.75 + 0.25 * Math.sin(this.time * 2.4 + 0.6);
-      this.star.material.opacity = starOpacity;
+      this.star.material.opacity = starOpacity * (1 - this.progress);
 
       // 背景星星缓慢转动
       this.stars.rotation.y = this.time * 0.012;
@@ -759,6 +899,8 @@ export class TreeScene {
         let wallRight = null;
         let wallSpacing = 0;
         let wallScale = 1;
+        let columns = this.photos.length;
+        let rows = 1;
         if (this.wallMode) {
           const dist = 6.0;
           wallRight = new THREE.Vector3()
@@ -772,7 +914,9 @@ export class TreeScene {
             2 * Math.tan(((this.camera.fov * Math.PI) / 180) / 2) * dist;
           const vw = vh * this.camera.aspect;
           const n = this.photos.length;
-          wallSpacing = Math.min(1.55, (vw * 0.86) / n);
+          columns = Math.min(n, Math.max(2, Math.ceil(Math.sqrt(n * this.camera.aspect))));
+          rows = Math.ceil(n / columns);
+          wallSpacing = Math.min(1.55, vw * 0.82 / columns, vh * 0.65 / (rows * 1.2));
           const photoW = Math.min(1.18, wallSpacing * 0.95);
           wallScale = photoW / PHOTO_W;
         }
@@ -790,10 +934,12 @@ export class TreeScene {
             tiltT = 0;
             op = 1;
           } else if (this.wallMode) {
-            const off = (i - (nPhotos - 1) / 2) * wallSpacing;
+            const row = Math.floor(i / columns);
+            const rowSize = Math.min(columns, nPhotos - row * columns);
+            const off = (i % columns - (rowSize - 1) / 2) * wallSpacing;
             tx = wallCenter.x + wallRight.x * off;
             ty =
-              wallCenter.y +
+              wallCenter.y + ((rows - 1) / 2 - row) * wallSpacing * 1.2 +
               wallRight.y * off +
               Math.sin(this.time * 0.9 + p.bobPhase) * 0.02;
             tz = wallCenter.z + wallRight.z * off;
@@ -804,9 +950,9 @@ export class TreeScene {
             tx = p.basePos.x * c + p.basePos.z * s;
             tz = -p.basePos.x * s + p.basePos.z * c;
             ty = p.basePos.y + Math.sin(this.time * 1.1 + p.bobPhase) * 0.055;
-            ts = 1;
+            ts = this.photosShown ? 1 : 0.06;
             tiltT = p.tilt;
-            op = 0.93;
+            op = this.photosShown ? 0.93 : 0;
           }
           p.sprite.position.x = damp(p.sprite.position.x, tx, lambda, dt);
           p.sprite.position.y = damp(p.sprite.position.y, ty, lambda, dt);
@@ -815,6 +961,7 @@ export class TreeScene {
           p.sprite.scale.y = damp(p.sprite.scale.y, PHOTO_H * ts, lambda, dt);
           p.sprite.material.rotation = damp(p.sprite.material.rotation, tiltT, lambda, dt);
           p.sprite.material.opacity = damp(p.sprite.material.opacity, op, lambda, dt);
+          p.sprite.visible = this.photosShown || p.sprite.material.opacity > 0.012;
           p.sprite.renderOrder = isSel ? 9 : 2;
         });
       }
@@ -825,11 +972,12 @@ export class TreeScene {
 
   setMorph(target) {
     this.targetProgress = target;
+    this.setPhotoWall(false);
   }
 
   setPhotoWall(on) {
     this.wallMode = !!on;
-    if (this.wallMode) this.clearSelection();
+    this.clearSelection();
   }
 
   addRotation(delta) {
