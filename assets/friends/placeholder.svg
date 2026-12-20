@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1230"/>
+      <stop offset="1" stop-color="#1c2c4d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.5">
+      <stop offset="0" stop-color="#ffd98a" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="200" cy="150" r="150" fill="url(#glow)"/>
+  <g fill="#ffffff" opacity="0.7">
+    <circle cx="48" cy="60" r="2.4"/><circle cx="110" cy="38" r="1.6"/>
+    <circle cx="322" cy="72" r="2.2"/><circle cx="360" cy="140" r="1.5"/>
+    <circle cx="70" cy="150" r="1.8"/><circle cx="300" cy="180" r="1.7"/>
+    <circle cx="28" cy="210" r="2"/><circle cx="372" cy="228" r="2.3"/>
+    <circle cx="150" cy="88" r="1.4"/><circle cx="258" cy="48" r="1.8"/>
+  </g>
+  <polygon points="200,86 168,148 232,148" fill="#2f8f5b"/>
+  <polygon points="200,126 154,208 246,208" fill="#277a4c"/>
+  <polygon points="200,172 138,268 262,268" fill="#1f6640"/>
+  <rect x="190" y="268" width="20" height="26" rx="3" fill="#6b4527"/>
+  <polygon points="200,64 205,76 218,77 208,85 211,98 200,91 189,98 192,85 182,77 195,76" fill="#ffd76a"/>
+  <text x="200" y="336" text-anchor="middle" fill="#ffe9b8" font-size="22" font-weight="600" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">朋友专属相册</text>
+  <text x="200" y="364" text-anchor="middle" fill="#b9c6e2" font-size="13" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">放入 1.jpg、2.jpg… 即可显示</text>
+</svg>

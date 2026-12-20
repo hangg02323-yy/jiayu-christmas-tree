@@ -4,6 +4,20 @@ import { Fireworks } from './fireworks.js?v=15';
 
 const $ = (sel) => document.querySelector(sel);
 
+// 朋友相册：通过 ?album=friend1 加载 assets/friends/friend1/ 里的照片；
+// 不带参数时显示 JiaYu 默认相册。本地存储键按相册隔离，互不影响。
+const ALBUM_NAME = (() => {
+  try {
+    const v = new URLSearchParams(location.search).get('album') || '';
+    return /^[a-z0-9_-]{1,32}$/i.test(v) ? v : '';
+  } catch (err) {
+    return '';
+  }
+})();
+const KEY_SUFFIX = ALBUM_NAME ? `.${ALBUM_NAME}` : '';
+const FRIEND_ALBUM_BASE = './assets/friends/';
+const ALBUM_PHOTO_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+
 const canvas = $('#scene');
 const video = $('#camera');
 const overlay = $('#cameraOverlay');
@@ -34,9 +48,6 @@ const videoModal = $('#videoModal');
 const videoPlayer = $('#videoPlayer');
 const wishLine = $('#wishLine');
 const wishText = $('#wishText');
-const wishModal = $('#wishModal');
-const wishInput = $('#wishInput');
-const wishCount = $('#wishCount');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
@@ -75,48 +86,21 @@ function setStatus(text, { error = false, lock = 0 } = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Merry Christmas 下方的祝福语                                        */
+/* Merry Christmas 下方的固定祝福语                                      */
 /* ------------------------------------------------------------------ */
-const WISH_KEY = 'ct3d.wish.v1';
-let wishValue = '';
+const WISH_TEXT = '2026年圣诞快乐';
 
-function loadWish() {
-  try {
-    return (localStorage.getItem(WISH_KEY) || '').slice(0, 30);
-  } catch (err) {
-    return '';
-  }
-}
-
-function saveWish(text) {
-  try {
-    if (text) localStorage.setItem(WISH_KEY, text);
-    else localStorage.removeItem(WISH_KEY);
-  } catch (err) {
-    /* ignore */
-  }
-}
-
-function renderWish(text, animate = true) {
-  wishValue = (text || '').trim();
-  const hasText = !!wishValue;
-  wishLine.classList.toggle('placeholder', !hasText);
-  wishLine.classList.toggle('has-text', hasText);
-  wishLine.setAttribute('aria-label', hasText ? '编辑祝福语：' + wishValue : '添加祝福语');
+function renderWish(animate = true) {
   wishText.innerHTML = '';
-  if (!hasText) {
-    wishText.textContent = '＋ 点击添加祝福语';
-    return;
-  }
   if (!animate) {
-    wishText.textContent = wishValue;
+    wishText.textContent = WISH_TEXT;
     return;
   }
   // 逐字淡入上浮
-  Array.from(wishValue).forEach((ch, i) => {
+  Array.from(WISH_TEXT).forEach((ch, i) => {
     const span = document.createElement('span');
     span.className = 'ch';
-    span.textContent = ch === ' ' ? '\u00a0' : ch;
+    span.textContent = ch === ' ' ? ' ' : ch;
     span.style.setProperty('--d', `${i * 55}ms`);
     wishText.appendChild(span);
   });
@@ -126,59 +110,6 @@ function renderWish(text, animate = true) {
   wishLine.style.animation = '';
 }
 
-function updateWishCount() {
-  wishCount.textContent = String(Array.from(wishInput.value).length);
-}
-
-function openWishEditor() {
-  wishInput.value = wishValue;
-  updateWishCount();
-  wishModal.hidden = false;
-  setTimeout(() => {
-    try {
-      wishInput.focus({ preventScroll: true });
-    } catch (err) {
-      wishInput.focus();
-    }
-  }, 60);
-}
-
-function closeWishEditor() {
-  wishModal.hidden = true;
-}
-
-function commitWish(raw) {
-  const val = Array.from((raw || '').trim()).slice(0, 30).join('');
-  saveWish(val);
-  renderWish(val, true);
-  closeWishEditor();
-  setStatus(val ? '祝福语已更新' : '祝福语已清空', { lock: 1600 });
-}
-
-wishLine.addEventListener('click', openWishEditor);
-wishInput.addEventListener('input', updateWishCount);
-wishInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
-    e.preventDefault();
-    commitWish(wishInput.value);
-  } else if (e.key === 'Escape') {
-    closeWishEditor();
-  }
-});
-$('#wishSave').addEventListener('click', () => commitWish(wishInput.value));
-$('#wishCancel').addEventListener('click', closeWishEditor);
-$('#wishClear').addEventListener('click', () => {
-  wishInput.value = '';
-  updateWishCount();
-  try {
-    wishInput.focus();
-  } catch (err) {
-    /* ignore */
-  }
-});
-wishModal.addEventListener('click', (e) => {
-  if (e.target === wishModal) closeWishEditor();
-});
 
 /* ------------------------------------------------------------------ */
 /* 默认占位照片（可被上传的照片替换）                                   */
@@ -392,7 +323,7 @@ function makePlaceholder(index) {
 /* ------------------------------------------------------------------ */
 /* 照片加载 / 上传                                                     */
 /* ------------------------------------------------------------------ */
-const STORAGE_KEY = 'ct3d.photos.v1';
+const STORAGE_KEY = 'ct3d.photos.v1' + KEY_SUFFIX;
 const MAX_PHOTOS = 10;
 const CAPTIONS = [
   'Winter lights',
@@ -430,8 +361,41 @@ function loadSavedPhotos() {
   return null;
 }
 
-function makeDefaultItems() {
+async function probeAlbumPhoto(base, index) {
+  for (const ext of ALBUM_PHOTO_EXTS) {
+    const src = `${base}/${index}.${ext}`;
+    try {
+      const res = await fetch(src, { method: 'HEAD' });
+      if (res.ok) return src;
+    } catch (err) {
+      /* ignore */
+    }
+  }
+  return '';
+}
+
+// 朋友相册：自动探测目录下的 1.jpg、2.jpg…（最多 MAX_PHOTOS 张），没有照片时用占位图
+async function loadFriendAlbumItems() {
+  const base = `${FRIEND_ALBUM_BASE}${ALBUM_NAME}`;
+  const probes = await Promise.all(
+    Array.from({ length: MAX_PHOTOS }, (_, i) => probeAlbumPhoto(base, i + 1))
+  );
+  const srcs = probes.filter(Boolean);
+  if (srcs.length) return srcs.map((src) => ({ type: 'image', src }));
+  return [{ type: 'image', src: `${FRIEND_ALBUM_BASE}placeholder.svg` }];
+}
+
+async function makeDefaultItems() {
+  if (ALBUM_NAME) return loadFriendAlbumItems();
   return Array.from({ length: 8 }, (_, i) => ({ type: 'image', src: `./assets/jiayu/${i + 1}.jpg` }));
+}
+
+function isEmptyFriendAlbum() {
+  return (
+    ALBUM_NAME &&
+    mediaItems.length === 1 &&
+    mediaItems[0].src === `${FRIEND_ALBUM_BASE}placeholder.svg`
+  );
 }
 
 function revokeVideoUrls(items) {
@@ -479,10 +443,16 @@ async function initPhotos() {
     }));
     usingDefaultPhotos = false;
   } else {
-    mediaItems = makeDefaultItems();
+    mediaItems = await makeDefaultItems();
     usingDefaultPhotos = true;
   }
   await refreshPhotos();
+  if (usingDefaultPhotos && isEmptyFriendAlbum()) {
+    setStatus(
+      `相册「${ALBUM_NAME}」还没有照片 · 把 1.jpg、2.jpg… 放进 assets/friends/${ALBUM_NAME}/，或点「＋ 上传照片/视频」`,
+      { lock: 8000 }
+    );
+  }
 }
 
 async function fileToPhotoDataURL(file) {
@@ -715,7 +685,7 @@ btnResetPhotos.addEventListener('click', async () => {
   }
   revokeVideoUrls(mediaItems);
   usingDefaultPhotos = true;
-  mediaItems = makeDefaultItems();
+  mediaItems = await makeDefaultItems();
   await refreshPhotos();
   setStatus('已恢复默认照片', { lock: 2500 });
 });
@@ -966,7 +936,7 @@ btnAuto.addEventListener('click', () => {
 /* 主题切换                                                            */
 /* ------------------------------------------------------------------ */
 const THEME_ORDER = ['emerald', 'rose', 'ice'];
-const THEME_KEY = 'ct3d.theme.v1';
+const THEME_KEY = 'ct3d.theme.v1' + KEY_SUFFIX;
 
 function applyTheme(key, { save = true } = {}) {
   if (!THEMES[key]) key = 'emerald';
@@ -1013,7 +983,7 @@ const musicAppTip = $('#musicAppTip');
 const musicWebFallback = $('#musicWebFallback');
 const musicLinkInput = $('#musicLinkInput');
 const musicMsg = $('#musicMsg');
-const MUSIC_KEY = 'ct3d.music.v1';
+const MUSIC_KEY = 'ct3d.music.v1' + KEY_SUFFIX;
 const isIOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1371,7 +1341,7 @@ btnFireworks.addEventListener('click', () => {
 btnSave.addEventListener('click', () => {
   try {
     setStatus('正在生成画面…', { lock: 1200 });
-    const url = scene.exportPNG('Merry Christmas', wishValue);
+    const url = scene.exportPNG('Merry Christmas', WISH_TEXT);
     shotImage.src = url;
     shotDownload.href = url;
     shotModal.hidden = false;
@@ -1421,7 +1391,7 @@ if (new URLSearchParams(location.search).has('debug')) window.__ctScene = scene;
 if (new URLSearchParams(location.search).has('debug')) window.__ctFireworks = fireworks;
 
 applyTheme(loadTheme(), { save: false });
-renderWish(loadWish(), false);
+renderWish(true);
 if (isWeChat) {
   $('#wechatTip').hidden = false;
   document.body.classList.add('has-wechat-tip');

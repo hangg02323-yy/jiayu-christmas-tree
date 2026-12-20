@@ -9,7 +9,7 @@
 ## 功能
 
 - **3D 粒子圣诞树**：Three.js + 自定义着色器，约 1.3 万（平板）/ 2.6 万（电脑）粒子，螺旋树形 ↔ 三臂星河实时插值
-- **定制祝福语**：点击 Merry Christmas 下方的「＋ 点击添加祝福语」输入最多 30 字，文字显示在标题下方（宋体 + 金色柔光，逐字淡入上浮 + 呼吸微光），保存在本机浏览器，导出 PNG 时也会带上
+- **固定祝福语**：Merry Christmas 下方显示固定一句「2026年圣诞快乐」（宋体 + 金色柔光，逐字淡入上浮 + 呼吸微光），不可编辑，导出 PNG 时也会带上
 - **照片/视频挂树**：上传本地照片或视频（最多 10 个媒体项）。照片自动压缩并保存在本机浏览器；视频取第一帧做封面、中间带播放标记，点一下放大后点「▶ 播放视频」弹出带进度条和声音的播放器。视频只保留在本次会话内存里，刷新后需要重新上传
 - **摄像头手势**（MediaPipe HandLandmarker，本地推理，画面不上传）：
   - ✊ 握拳 → 聚成一棵树
@@ -93,6 +93,21 @@ https://<你的用户名>.github.io/christmas-tree/
 
 > 提示：首屏只加载页面和 Three.js（不到 1MB）；点「开启手势」后才会加载 MediaPipe 的 wasm 和手部模型（约 16.5MB），之后浏览器会缓存。
 
+## 给朋友用的专属相册
+
+仓库里预置了三个朋友相册目录，每个目录对应一个专属链接：
+
+| 目录 | 专属链接 |
+|------|----------|
+| `assets/friends/friend1/` | `https://hangg02323-yy.github.io/jiayu-christmas-tree/?album=friend1` |
+| `assets/friends/friend2/` | `https://hangg02323-yy.github.io/jiayu-christmas-tree/?album=friend2` |
+| `assets/friends/friend3/` | `https://hangg02323-yy.github.io/jiayu-christmas-tree/?album=friend3` |
+
+- 把朋友的照片按 `1.jpg`、`2.jpg`… 命名放进对应目录即可（支持 jpg / jpeg / png / webp，最多 10 张）；页面会按 `?album=目录名` 自动探测加载。
+- 不带 `album` 参数时仍是 JiaYu 默认相册。
+- 每个相册的主题、页面上传的照片等本地存储互相隔离；目录为空时显示 `assets/friends/placeholder.svg` 占位图。
+- 想改目录名：目录改名 + 链接里的 `?album=` 改成新名字即可；想加朋友：复制任意一个 friend 目录并改链接参数。
+
 ## 本地预览
 
 ```bash
@@ -112,6 +127,7 @@ python3 -m http.server 8000
 页面会自动按触屏设备降低粒子数（1.3 万）和渲染分辨率（DPR 上限 1.5）。如果仍然卡，可以关掉其他 App，或把 `js/tree-scene.js` 里 `lowPower ? 13000 : 26000` 的数字再调小。
 
 **想改文案 / 日期 / 照片默认图？**
+- 固定祝福语：`js/main.js` 里的 `WISH_TEXT`
 - 标题与副标题、玩法文字：`index.html`
 - 默认占位插画：`js/main.js` 的 `makePlaceholder()`
 - 主题配色：`js/tree-scene.js` 顶部的 `THEMES`（emerald / rose / ice），在 `js/main.js` 的 `THEME_ORDER` 里增删即可
