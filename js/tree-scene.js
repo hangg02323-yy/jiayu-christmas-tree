@@ -1,5 +1,5 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
-import * as THREE from '../vendor/three.module.min.js?v=8';
+import * as THREE from '../vendor/three.module.min.js?v=9';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
 export const THEMES = {

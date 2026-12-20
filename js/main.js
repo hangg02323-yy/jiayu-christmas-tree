@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=8';
+import { TreeScene, THEMES } from './tree-scene.js?v=9';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -12,6 +12,7 @@ const statusText = $('#statusText');
 const guideGather = $('#guideGather');
 const guideScatter = $('#guideScatter');
 const guideWall = $('#guideWall');
+const guideWallHint = guideWall.querySelector('small');
 const btnGesture = $('#btnGesture');
 const btnUpload = $('#btnUpload');
 const btnAuto = $('#btnAuto');
@@ -419,19 +420,23 @@ function updateMorphUI() {
   if (scene.wallMode !== activeWall) {
     activeWall = scene.wallMode;
     guideWall.classList.toggle('active', activeWall);
+    guideWall.disabled = activeWall; // 打开后按钮失效，只能再比一次 ✌️ 收起
+    if (guideWallHint) {
+      guideWallHint.textContent = activeWall ? '再比一次 ✌️ 收起' : '手指比 V · 或点击这里';
+    }
   }
 }
 
 for (const btn of [guideGather, guideScatter]) {
   btn.addEventListener('click', () => {
-    if (scene.wallMode) scene.setPhotoWall(false);
     scene.setMorph(Number(btn.dataset.morph));
   });
 }
 
 guideWall.addEventListener('click', () => {
-  scene.setPhotoWall(!scene.wallMode);
-  setStatus(scene.wallMode ? '✌️ 照片墙已打开 · 再点一次收起' : '照片墙已收起', { lock: 1800 });
+  if (scene.wallMode) return; // 打开后按钮无效，只能再比一次 ✌️ 收起
+  scene.setPhotoWall(true);
+  setStatus('✌️ 照片墙已打开 · 再比一次 ✌️ 收起', { lock: 1800 });
 });
 
 /* ------------------------------------------------------------------ */
@@ -520,7 +525,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=8');
+      const { HandController } = await import('./gestures.js?v=9');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -599,10 +604,8 @@ function applyGesture(now, dt) {
   }
 
   if (state === 'fist') {
-    if (scene.wallMode) scene.setPhotoWall(false);
     scene.setMorph(0);
   } else if (state === 'open') {
-    if (scene.wallMode) scene.setPhotoWall(false);
     scene.setMorph(1);
   }
   prevGesture = state;
