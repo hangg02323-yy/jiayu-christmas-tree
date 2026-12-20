@@ -198,6 +198,7 @@ export class TreeScene {
     this.selected = null;
     this.photoToken = 0;
     this.pickCursor = 0;
+    this.wallMode = false; // 照片墙：所有照片在镜头前横排
 
     this._init();
     this._buildParticles();
@@ -725,8 +726,32 @@ export class TreeScene {
           .addScaledVector(this._frontDir, 3.15);
         this._frontPos.y -= 0.12;
 
+        // 照片墙布局：在镜头前把全部照片横向排成一排，自动按屏幕宽度缩放间距
+        let wallCenter = null;
+        let wallRight = null;
+        let wallSpacing = 0;
+        let wallScale = 1;
+        if (this.wallMode) {
+          const dist = 6.0;
+          wallRight = new THREE.Vector3()
+            .crossVectors(this._frontDir, this.camera.up)
+            .normalize();
+          wallCenter = this.camera.position
+            .clone()
+            .addScaledVector(this._frontDir, dist);
+          wallCenter.y -= 0.12;
+          const vh =
+            2 * Math.tan(((this.camera.fov * Math.PI) / 180) / 2) * dist;
+          const vw = vh * this.camera.aspect;
+          const n = this.photos.length;
+          wallSpacing = Math.min(1.55, (vw * 0.86) / n);
+          const photoW = Math.min(1.18, wallSpacing * 0.95);
+          wallScale = photoW / PHOTO_W;
+        }
+
         const lambda = 6.5;
-        for (const p of this.photos) {
+        const nPhotos = this.photos.length;
+        this.photos.forEach((p, i) => {
           const isSel = p === this.selected;
           let tx, ty, tz, ts, tiltT, op;
           if (isSel) {
@@ -736,6 +761,17 @@ export class TreeScene {
             ts = 1.62;
             tiltT = 0;
             op = 1;
+          } else if (this.wallMode) {
+            const off = (i - (nPhotos - 1) / 2) * wallSpacing;
+            tx = wallCenter.x + wallRight.x * off;
+            ty =
+              wallCenter.y +
+              wallRight.y * off +
+              Math.sin(this.time * 0.9 + p.bobPhase) * 0.02;
+            tz = wallCenter.z + wallRight.z * off;
+            ts = wallScale;
+            tiltT = i % 2 ? 0.035 : -0.035;
+            op = 0.97;
           } else {
             tx = p.basePos.x * c + p.basePos.z * s;
             tz = -p.basePos.x * s + p.basePos.z * c;
@@ -752,7 +788,7 @@ export class TreeScene {
           p.sprite.material.rotation = damp(p.sprite.material.rotation, tiltT, lambda, dt);
           p.sprite.material.opacity = damp(p.sprite.material.opacity, op, lambda, dt);
           p.sprite.renderOrder = isSel ? 9 : 2;
-        }
+        });
       }
     }
 
@@ -761,6 +797,11 @@ export class TreeScene {
 
   setMorph(target) {
     this.targetProgress = target;
+  }
+
+  setPhotoWall(on) {
+    this.wallMode = !!on;
+    if (this.wallMode) this.clearSelection();
   }
 
   addRotation(delta) {

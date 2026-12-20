@@ -11,6 +11,7 @@ const statusEl = $('#status');
 const statusText = $('#statusText');
 const guideGather = $('#guideGather');
 const guideScatter = $('#guideScatter');
+const guideWall = $('#guideWall');
 const btnGesture = $('#btnGesture');
 const btnUpload = $('#btnUpload');
 const btnAuto = $('#btnAuto');
@@ -434,20 +435,32 @@ btnResetPhotos.addEventListener('click', async () => {
 /* 聚成一棵树 / 散成星河                                                */
 /* ------------------------------------------------------------------ */
 let activeMorph = -1;
+let activeWall = null;
 
 function updateMorphUI() {
   const target = scene.targetProgress;
-  if (target === activeMorph) return;
-  activeMorph = target;
-  guideGather.classList.toggle('active', target === 0);
-  guideScatter.classList.toggle('active', target === 1);
+  if (target !== activeMorph) {
+    activeMorph = target;
+    guideGather.classList.toggle('active', target === 0);
+    guideScatter.classList.toggle('active', target === 1);
+  }
+  if (scene.wallMode !== activeWall) {
+    activeWall = scene.wallMode;
+    guideWall.classList.toggle('active', activeWall);
+  }
 }
 
 for (const btn of [guideGather, guideScatter]) {
   btn.addEventListener('click', () => {
+    if (scene.wallMode) scene.setPhotoWall(false);
     scene.setMorph(Number(btn.dataset.morph));
   });
 }
+
+guideWall.addEventListener('click', () => {
+  scene.setPhotoWall(!scene.wallMode);
+  setStatus(scene.wallMode ? '✌️ 照片墙已打开 · 再点一次收起' : '照片墙已收起', { lock: 1800 });
+});
 
 /* ------------------------------------------------------------------ */
 /* 拖动旋转 / 点击照片                                                  */
@@ -534,6 +547,7 @@ async function enableGesture() {
     if (!hand) {
       const { HandController } = await import('./gestures.js');
       hand = new HandController({ video, overlay });
+      if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
     await hand.start();
     gestureOn = true;
@@ -575,7 +589,7 @@ function applyGesture(now) {
   const state = hand.state;
 
   // 掌心横向移动 → 旋转（原始画面 x 与镜像预览相反，取负号）
-  if (hand.present && state !== 'pinch' && hand.prevPalmX !== null) {
+  if (hand.present && state !== 'pinch' && state !== 'peace' && hand.prevPalmX !== null) {
     const delta = -hand.deltaX;
     if (Math.abs(delta) < 0.18) scene.addRotation(delta * 4.8);
   }
@@ -584,8 +598,21 @@ function applyGesture(now) {
   if (state === 'pinch' && prevGesture !== 'pinch') scene.pickNext();
   else if (state !== 'pinch' && prevGesture === 'pinch') scene.clearSelection();
 
-  if (state === 'fist') scene.setMorph(0);
-  else if (state === 'open') scene.setMorph(1);
+  if (state === 'peace' && prevGesture !== 'peace') {
+    scene.setPhotoWall(!scene.wallMode);
+    setStatus(
+      scene.wallMode ? '✌️ 比耶 · 照片墙已打开（再比一次收起）' : '✌️ 比耶 · 照片墙已收起',
+      { lock: 1600 }
+    );
+  }
+
+  if (state === 'fist') {
+    if (scene.wallMode) scene.setPhotoWall(false);
+    scene.setMorph(0);
+  } else if (state === 'open') {
+    if (scene.wallMode) scene.setPhotoWall(false);
+    scene.setMorph(1);
+  }
   prevGesture = state;
 
   if (now >= statusLockUntil && now - lastGestureUi > 180) {
@@ -598,6 +625,8 @@ function applyGesture(now) {
       setStatus('✊ 握拳 · 聚成一棵树');
     } else if (state === 'open') {
       setStatus('🖐 张开手掌 · 散成星河');
+    } else if (state === 'peace') {
+      setStatus(scene.wallMode ? '✌️ 照片墙已打开 · 再比一次收起' : '✌️ 比耶 · 照片墙');
     } else {
       setStatus('✋ 移动手掌转动 · 握拳聚树 / 张掌散开 / 捏合照');
     }

@@ -27,7 +27,7 @@ export class HandController {
     this.lastSeenAt = 0;
 
     // 对外的识别状态
-    this.state = 'none';       // none | fist | open | pinch
+    this.state = 'none';       // none | fist | open | pinch | peace
     this.present = false;
     this.palmX = 0.5;          // 平滑后的掌心 x（原始视频坐标）
     this.palmY = 0.5;
@@ -152,6 +152,7 @@ export class HandController {
 
     // 四指（食指、中指、无名指、小指）是否伸直：指尖比近端指节离手腕更远
     let extended = 0;
+    const extFingers = [];
     const fingers = [
       [8, 6],
       [12, 10],
@@ -159,18 +160,25 @@ export class HandController {
       [20, 18],
     ];
     for (const [tip, pip] of fingers) {
-      if (dist(lm, tip, 0) > dist(lm, pip, 0) * 1.13) extended++;
+      const out = dist(lm, tip, 0) > dist(lm, pip, 0) * 1.13;
+      extFingers.push(out);
+      if (out) extended++;
     }
 
     const thumbIndex = dist(lm, 4, 8) / scale;
     this.pinchDist = thumbIndex;
+
+    // 比耶 ✌️：食指和中指伸直，无名指和小指收拢
+    const peace = extFingers[0] && extFingers[1] && !extFingers[2] && !extFingers[3];
 
     // 食指指尖要伸出手掌（超过指根）才算「捏合」，避免握拳时拇指和食指
     // 靠在一起被误判成拿照片
     const indexOut = dist(lm, 8, 0) > dist(lm, 5, 0) * 0.98;
 
     // 捏合滞回
-    if (this.pinchActive) {
+    if (peace) {
+      this.pinchActive = false;
+    } else if (this.pinchActive) {
       if (thumbIndex > 0.52 || !indexOut) this.pinchActive = false;
     } else if (thumbIndex < 0.36 && indexOut) {
       this.pinchActive = true;
@@ -194,7 +202,8 @@ export class HandController {
     }
     this.prevPalmX = px;
 
-    if (this.pinchActive) this.state = 'pinch';
+    if (peace) this.state = 'peace';
+    else if (this.pinchActive) this.state = 'pinch';
     else if (extended >= 4) this.state = 'open';
     else if (extended <= 1) this.state = 'fist';
     else this.state = 'none';
