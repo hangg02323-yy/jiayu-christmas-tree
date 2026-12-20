@@ -875,6 +875,26 @@ body.ui-hidden .video-play-btn {
   color: rgba(230, 224, 245, 0.52);
 }
 
+.music-fallback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 10.5px;
+  color: rgba(230, 224, 245, 0.5);
+}
+
+.music-fallback[hidden] {
+  display: none;
+}
+
+.music-fallback a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 2px 0;
+}
+
 .music-divider {
   display: flex;
   align-items: center;

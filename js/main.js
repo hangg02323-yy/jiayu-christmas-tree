@@ -1,6 +1,6 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=13';
-import { Fireworks } from './fireworks.js?v=13';
+import { TreeScene, THEMES } from './tree-scene.js?v=14';
+import { Fireworks } from './fireworks.js?v=14';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -846,7 +846,7 @@ async function enableGesture() {
   cameraBox.hidden = false;
   try {
     if (!hand) {
-      const { HandController } = await import('./gestures.js?v=13');
+      const { HandController } = await import('./gestures.js?v=14');
       hand = new HandController({ video, overlay });
       if (new URLSearchParams(location.search).has('debug')) window.__ctHand = hand;
     }
@@ -1011,6 +1011,7 @@ const musicAudio = $('#musicAudio');
 const musicTrack = $('#musicTrack');
 const musicFileInput = $('#musicFileInput');
 const musicAppTip = $('#musicAppTip');
+const musicWebFallback = $('#musicWebFallback');
 const isIOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1023,8 +1024,9 @@ let musicName = '';
 if (musicAppTip) {
   musicAppTip.textContent = isMobileDevice
     ? '手机会打开对应 App（没跳转就手动打开）；选好歌后切回本页面，音乐会继续播放。'
-    : '电脑会打开对应网页版，选好歌后切回本页面，音乐会在后台继续播放。';
+    : '电脑会尝试调用已安装的桌面客户端；没安装或没反应的话，用下面的网页版。选好歌后切回本页面继续播放。';
 }
+if (musicWebFallback) musicWebFallback.hidden = isMobileDevice;
 
 function syncMusicButton() {
   const playing = !musicAudio.paused && !musicAudio.ended && !!musicAudio.src;
@@ -1055,8 +1057,8 @@ document.addEventListener('keydown', (e) => {
 
 function openMusicApp(kind) {
   const apps = {
-    netease: { name: '网易云音乐', scheme: 'orpheus://', web: 'https://music.163.com/' },
-    qq: { name: 'QQ 音乐', scheme: 'qqmusic://', web: 'https://y.qq.com/' },
+    netease: { name: '网易云音乐', scheme: 'orpheus://' },
+    qq: { name: 'QQ 音乐', scheme: 'qqmusic://' },
   };
   const app = apps[kind];
   if (!app) return;
@@ -1068,24 +1070,24 @@ function openMusicApp(kind) {
     });
     return;
   }
+  // 在用户点击里用临时链接唤起客户端（手机 App 或电脑桌面客户端）；
+  // 浏览器无法检测是否安装，没安装/没反应时页面停留，可手动打开或用网页版
+  try {
+    const a = document.createElement('a');
+    a.href = app.scheme;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) {
+    /* ignore */
+  }
   if (isMobileDevice) {
-    // 在用户点击里用临时链接唤起 App；没安装时停留在本页，可手动打开音乐 App
-    try {
-      const a = document.createElement('a');
-      a.href = app.scheme;
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch (err) {
-      /* ignore */
-    }
     closeMusicPanel();
     setStatus(`正在打开${app.name}…选好歌后切回本页即可`, { lock: 4500 });
   } else {
     closeMusicPanel();
-    window.open(app.web, '_blank', 'noopener');
-    setStatus(`已打开${app.name}网页版 · 选好歌后切回本页`, { lock: 3600 });
+    setStatus(`正在打开${app.name}客户端…没反应就用面板里的网页版`, { lock: 4500 });
   }
 }
 

@@ -12,7 +12,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>Merry Christmas · 星光圣诞树</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/style.css?v=13" />
+  <link rel="stylesheet" href="./css/style.css?v=14" />
 </head>
 <body>
   <canvas id="scene" aria-label="3D 粒子圣诞树"></canvas>
@@ -114,6 +114,11 @@
           <button id="musicQQ" class="music-app" type="button">🎵 QQ 音乐</button>
         </div>
         <p class="music-tip" id="musicAppTip">手机会打开对应 App（没跳转就手动打开）；选好歌后切回本页面，音乐会继续播放。</p>
+        <div class="music-fallback" id="musicWebFallback" hidden>
+          <span>没装客户端？</span>
+          <a id="musicNetEaseWeb" href="https://music.163.com/" target="_blank" rel="noopener">网易云网页版</a>
+          <a id="musicQQWeb" href="https://y.qq.com/" target="_blank" rel="noopener">QQ 音乐网页版</a>
+        </div>
       </div>
 
       <div class="music-divider"><span>或者</span></div>
@@ -153,6 +158,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=13"></script>
+  <script type="module" src="./js/main.js?v=14"></script>
 </body>
 </html>
