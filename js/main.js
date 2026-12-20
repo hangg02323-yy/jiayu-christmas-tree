@@ -4,6 +4,47 @@ import { Fireworks } from './fireworks.js?v=16';
 
 const $ = (sel) => document.querySelector(sel);
 
+// 访问密码（只对默认 JiaYu 页面生效；朋友相册 ?album= 不加锁）
+const LOCK_PASSWORD = '1225';
+const LOCK_KEY = 'ct3d.jiayu.unlocked.v1';
+(function initLockScreen() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('album')) return;
+  const screenEl = document.getElementById('lockScreen');
+  if (!screenEl) return;
+  let unlocked = false;
+  try {
+    unlocked = localStorage.getItem(LOCK_KEY) === '1';
+  } catch (err) {
+    /* ignore */
+  }
+  if (unlocked) {
+    screenEl.hidden = true;
+    return;
+  }
+  document.body.classList.add('locked');
+  const form = document.getElementById('lockForm');
+  const input = document.getElementById('lockInput');
+  const error = document.getElementById('lockError');
+  setTimeout(() => input && input.focus(), 60);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if ((input.value || '').trim() === LOCK_PASSWORD) {
+      try {
+        localStorage.setItem(LOCK_KEY, '1');
+      } catch (err) {
+        /* ignore */
+      }
+      screenEl.hidden = true;
+      document.body.classList.remove('locked');
+    } else {
+      error.hidden = false;
+      input.value = '';
+      input.focus();
+    }
+  });
+})();
+
 // 朋友相册：通过 ?album=friend1 加载 assets/friends/friend1/ 里的照片；
 // 不带参数时显示 JiaYu 默认相册。本地存储键按相册隔离，互不影响。
 const ALBUM_NAME = (() => {
