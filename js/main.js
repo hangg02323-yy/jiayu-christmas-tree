@@ -17,16 +17,37 @@ const btnAuto = $('#btnAuto');
 const btnMusic = $('#btnMusic');
 const btnTheme = $('#btnTheme');
 const btnSave = $('#btnSave');
+const btnHide = $('#btnHide');
 const btnResetPhotos = $('#btnResetPhotos');
 const fileInput = $('#fileInput');
 const shotModal = $('#shotModal');
 const shotImage = $('#shotImage');
 const shotDownload = $('#shotDownload');
+const hintToast = $('#hintToast');
 
 const lowPower = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 const scene = new TreeScene(canvas, { lowPower });
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 let hand = null; // MediaPipe 相关模块等到点「开启手势」时再按需加载
+let uiHidden = false;
+let hintTimer = 0;
+
+/* ------------------------------------------------------------------ */
+/* 隐藏 / 显示界面控件                                                 */
+/* ------------------------------------------------------------------ */
+function setUiHidden(hidden) {
+  uiHidden = !!hidden;
+  document.body.classList.toggle('ui-hidden', uiHidden);
+  clearTimeout(hintTimer);
+  if (uiHidden) {
+    hintToast.classList.add('show');
+    hintTimer = setTimeout(() => hintToast.classList.remove('show'), 2600);
+  } else {
+    hintToast.classList.remove('show');
+  }
+}
+
+btnHide.addEventListener('click', () => setUiHidden(true));
 
 /* ------------------------------------------------------------------ */
 /* 状态提示                                                            */
@@ -457,6 +478,11 @@ function endDrag(e) {
   const d = drag;
   drag = null;
   if (d.moved < 9) {
+    if (uiHidden) {
+      // 界面隐藏时，轻点屏幕先恢复所有按钮，不误触照片
+      setUiHidden(false);
+      return;
+    }
     const idx = scene.pickAt(e.clientX, e.clientY, lowPower ? 58 : 66);
     if (idx >= 0) {
       const cur = scene.photos.indexOf(scene.selected);

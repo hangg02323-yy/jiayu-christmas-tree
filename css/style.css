@@ -490,6 +490,51 @@ button.guide-item:active {
   color: var(--gold);
 }
 
+/* ---------- 隐藏全部界面控件（沉浸模式） ---------- */
+.toolbar,
+.guide,
+.status,
+.camera-box,
+.wechat-tip {
+  transition: opacity 0.25s ease, visibility 0s linear 0s;
+}
+
+body.ui-hidden .toolbar,
+body.ui-hidden .guide,
+body.ui-hidden .status,
+body.ui-hidden .camera-box,
+body.ui-hidden .wechat-tip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.hint-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(34px + var(--safe-b));
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 10, 24, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(240, 235, 255, 0.82);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hint-toast.show {
+  opacity: 1;
+}
+
 /* ---------- 保存画面弹层 ---------- */
 .shot-modal {
   position: fixed;
@@ -702,6 +747,20 @@ button.guide-item:active {
   .toolbar button {
     padding: 8px 12px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .guide {
+    bottom: calc(158px + var(--safe-b));
+  }
+
+  .status {
+    bottom: calc(96px + var(--safe-b));
+  }
+
+  .camera-box {
+    width: 92px;
   }
 }
 
