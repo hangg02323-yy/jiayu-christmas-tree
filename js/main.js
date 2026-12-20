@@ -1,5 +1,5 @@
 // 页面交互主逻辑：照片、手势、触摸、音乐、保存画面
-import { TreeScene, THEMES } from './tree-scene.js?v=21';
+import { TreeScene, THEMES } from './tree-scene.js?v=22';
 import { Fireworks } from './fireworks.js?v=16';
 
 const $ = (sel) => document.querySelector(sel);

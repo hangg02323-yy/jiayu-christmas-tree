@@ -1,6 +1,5 @@
 // 3D 粒子圣诞树 + 照片挂树场景（Three.js）
 import * as THREE from '../vendor/three.module.min.js?v=15';
-import { makeWinterSky } from './backdrop.js?v=1';
 import { AmbientFireworks } from './ambient-fireworks.js?v=4';
 
 // 主题：粒子配色 / 树顶星 / 柔光 / 背景 / UI 强调色
@@ -254,6 +253,139 @@ function makePolaroidTexture(dataURL, caption, isVideo = false) {
     img.onerror = reject;
     img.src = dataURL;
   });
+}
+
+function paintChristmasVillage(ctx, theme, w) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  const snow = '#' + theme.snow.toString(16).padStart(6, '0');
+  const bulbs = ['#ffe2a6', '#db7270', '#8fd1ac', '#ffdfab'];
+
+  // Two short swags frame the sky and leave the crown of the tree clear.
+  for (const right of [false, true]) {
+    ctx.save();
+    if (right) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    const strandY = x => 56 - x * 0.17 + 42 * Math.sin(Math.PI * x / 360);
+    ctx.strokeStyle = '#4d584d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, strandY(0));
+    for (let x = 2; x <= 360; x += 2) ctx.lineTo(x, strandY(x));
+    ctx.stroke();
+    for (let i = 0; i < 11; i++) {
+      const x = 12 + i * 32;
+      const y = strandY(x);
+      ctx.fillStyle = '#486057';
+      ctx.fillRect(x - 1.5, y, 3, 6);
+      ctx.fillStyle = ctx.shadowColor = bulbs[i % bulbs.length];
+      ctx.shadowBlur = 11;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 9, 2.8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  // Small timber houses on the outer slopes, with snowy eaves and lit windows.
+  for (const [x, y, size] of [[108, 829, 0.73], [193, 847, 1.04],
+                               [1052, 816, 0.70], [1138, 833, 0.92]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    const pool = ctx.createRadialGradient(0, 4, 1, 0, 4, 58);
+    pool.addColorStop(0, '#ffd49940');
+    pool.addColorStop(1, '#ffd49900');
+    ctx.save();
+    ctx.scale(1, 0.22);
+    ctx.fillStyle = pool;
+    ctx.fillRect(-60, -60, 120, 120);
+    ctx.restore();
+    ctx.fillStyle = '#583d43';
+    ctx.fillRect(-30, -29, 60, 29);
+    ctx.fillRect(14, -55, 7, 20);
+    ctx.fillStyle = '#342e40';
+    ctx.beginPath();
+    ctx.moveTo(-36, -29);
+    ctx.lineTo(-3, -56);
+    ctx.lineTo(36, -29);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-36, -29);
+    ctx.lineTo(-3, -56);
+    ctx.lineTo(36, -29);
+    ctx.strokeStyle = snow;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    for (const windowX of [-20, 9]) {
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = ctx.shadowColor = '#ffc77c';
+      ctx.fillRect(windowX, -21, 10, 12);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#745043';
+      ctx.fillRect(windowX + 4, -21, 1.5, 12);
+      ctx.fillRect(windowX, -16, 10, 1.5);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+
+function makeWinterSky(theme) {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = 1280;
+  const h = canvas.height = 960;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, theme.bg[2]);
+  sky.addColorStop(0.52, theme.bg[0]);
+  sky.addColorStop(1, theme.bg[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Translucent curtains of light, brightest along their lower edge.
+  for (let x = 0; x < w; x += 2) {
+    const t = x / w;
+    const y = h * (0.36 + 0.12 * Math.sin(5.7 * t) + 0.045 * Math.sin(14 * t));
+    const light = ctx.createLinearGradient(0, y - 205, 0, y + 24);
+    light.addColorStop(0, 'transparent');
+    light.addColorStop(0.82, '#' + theme.glow.toString(16).padStart(6, '0'));
+    light.addColorStop(0.90, theme.css.gold);
+    light.addColorStop(1, 'transparent');
+    ctx.globalAlpha = 0.13 + 0.07 * Math.sin(37 * t) + 0.025 * Math.sin(147 * t);
+    ctx.fillStyle = light;
+    ctx.fillRect(x, y - 205, 2, 229);
+  }
+  ctx.globalAlpha = 1;
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer ? theme.bg[2] : theme.bg[1];
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 2) {
+      const ridge = h * (0.76 + 0.08 * layer) + 22 * Math.sin(x / 128 + layer)
+        + 9 * Math.sin(x / 43) + 5 * Math.sin(x / 23);
+      ctx.lineTo(x, ridge);
+      if (layer && x % 8 === 0) {
+        const height = 8 + 12 * (1 + Math.sin(x * 2.3));
+        ctx.lineTo(x - 5, ridge + 2);
+        ctx.lineTo(x, ridge - height);
+        ctx.lineTo(x + 5, ridge + 2);
+        ctx.lineTo(x, ridge);
+      }
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  paintChristmasVillage(ctx, theme, w);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 export class TreeScene {
@@ -641,23 +773,18 @@ export class TreeScene {
     }
     colors.needsUpdate = true;
 
-    this._bgAspect = 0;
-    this._refreshBackground(this._aspect);
+    this._refreshBackground();
     this.glow.material.color.setHex(theme.glow);
     this.star.material.color.setHex(theme.star);
     for (const layer of this.snowLayers) layer.mat.color.setHex(theme.snow);
     this.ambient?.setPalette(theme.fw);
   }
 
-  // 按当前视口比例重画背景，避免横竖屏拉伸变形
-  _refreshBackground(aspect) {
-    const a = Math.min(2.6, Math.max(0.5, aspect || 1.33));
-    if (this._bgAspect && Math.abs(this._bgAspect - a) < 0.04) return;
-    this._bgAspect = a;
+  _refreshBackground() {
+    if (this._bgTheme === this.themeKey && this.scene.background) return;
+    this._bgTheme = this.themeKey;
     this.scene.background?.dispose();
-    const texture = new THREE.CanvasTexture(makeWinterSky(this.theme, a, this.lowPower));
-    texture.colorSpace = THREE.SRGBColorSpace;
-    this.scene.background = texture;
+    this.scene.background = makeWinterSky(this.theme);
   }
 
   setAmbientFireworks(on) {
@@ -687,7 +814,7 @@ export class TreeScene {
     this.camera.position.set(0, 1.05, dist);
     this.camera.lookAt(0, aspect < 0.95 ? -0.1 : 0.2, 0);
     this.camera.updateProjectionMatrix();
-    this._refreshBackground(aspect);
+    this._refreshBackground();
 
     if (this.pointsMaterial) {
       this.pointsMaterial.uniforms.uPixelRatio.value = dpr;
